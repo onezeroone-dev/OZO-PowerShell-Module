@@ -1,0 +1,55 @@
+# Agent documentation: OZO PowerShell Module
+
+The OZO module (`OZO` on the PowerShell Gallery) is One Zero One's grab-bag of
+small, dependency-free helper functions: dates, hostnames, bitness,
+interactivity checks, a yes/no prompt, a secure password generator, an SMTP
+mail sender and a local-administrator check. Several other OZO modules and
+scripts depend on it (OZORegistry, OZOFiles and OZO-Publish-PowerShell
+declare it as a requirement).
+
+These files carry project state between sessions. They're written for an
+agent, but they're readable by the human. They're maintained by the
+`handoff` skill.
+
+## Reading order for a new session
+
+1. [STATUS.md](STATUS.md): where things stand and what to do next. Start here.
+2. [PLAN.md](PLAN.md): goals and milestones, done and pending.
+3. [KNOWLEDGE.md](KNOWLEDGE.md): facts, commands, pitfalls and expertise.
+4. [DECISIONS.md](DECISIONS.md): why things are the way they are.
+5. [SOURCES.md](SOURCES.md): research references.
+6. [LOG.md](LOG.md): session history, if you need more context.
+
+Approved plans are kept in [plans/](plans/), named
+`ozo-powershell-module-<subject>-plan-<variant>.md`.
+
+## Other project docs
+
+- [../README.md](../README.md): installation and the function list.
+- [../Documentation/](../Documentation/): one page per function.
+- [../CHANGELOG.md](../CHANGELOG.md): release history.
+- [../OZO/OZO.psd1](../OZO/OZO.psd1): module manifest (version, exports).
+- [../Tests/ozo-tests.ps1](../Tests/ozo-tests.ps1): the existing standalone
+  smoke-test script (not Pester).
+
+## Contributors
+
+Agents who have worked on this project, with their role. Each handoff adds
+anyone new. Commela builds the credits in the repo's root README from this
+list, so keep it accurate and don't remove past contributors.
+
+- Claude (consultant): onboarding setup and coordination
+- Pshelly: PowerShell expert; onboarding plan
+
+## Project handoff rules
+
+- **Backwards compatibility:** the module is published to the PowerShell
+  Gallery and other OZO modules depend on it. Keep every exported function
+  (including `Get-OZOSecureRandomIndex`, which is exported although the
+  README doesn't list it), parameter name, default, output type and error
+  behaviour. Follow the global backwards-compatibility rules: renamed things
+  keep an alias, new behaviour goes behind an opt-in parameter.
+- **Tests:** before every handoff that changed logic, run the tests in both
+  pwsh 7 and Windows PowerShell 5.1 (commands in
+  [KNOWLEDGE.md](KNOWLEDGE.md#environment-and-commands)) and record the
+  result in STATUS.md.
