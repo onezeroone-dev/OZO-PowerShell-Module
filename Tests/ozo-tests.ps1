@@ -189,7 +189,29 @@ Invoke-TestCase -Name "Get-OZONumberIsOdd" -Test {
 }
 
 Invoke-TestCase -Name "Get-OZOUserInteractive" -Test {
+    # This session is started without -NonInteractive, so the result follows the process
     Assert-Equal -Expected ([System.Environment]::UserInteractive) -Actual (Get-OZOUserInteractive) -Message "Interactive-session result is incorrect."
+}
+
+If ([System.Environment]::UserInteractive) {
+    Invoke-TestCase -Name "Get-OZOUserInteractive honours -NonInteractive" -Test {
+        # Run the function in child sessions of the same PowerShell edition, with and without -NonInteractive
+        $Executable = (Get-Process -Id $PID).Path
+        $Command = "Import-Module -Name '$ModulePath' -Force; Get-OZOUserInteractive"
+        $ScriptPath = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath "OZO-$([Guid]::NewGuid().ToString('N')).ps1"
+        Set-Content -LiteralPath $ScriptPath -Value $Command
+        Try {
+            Assert-Equal -Expected "True" -Actual ([String](& $Executable -NoProfile -Command $Command)).Trim() -Message "A session without -NonInteractive must be interactive."
+            Assert-Equal -Expected "False" -Actual ([String](& $Executable -NoProfile -NonInteractive -Command $Command)).Trim() -Message "-NonInteractive must make the session non-interactive."
+            Assert-Equal -Expected "False" -Actual ([String](& $Executable -NoProfile -noni -Command $Command)).Trim() -Message "-noni must make the session non-interactive."
+            # An argument after -File belongs to the script, not to PowerShell
+            Assert-Equal -Expected "True" -Actual ([String](& $Executable -NoProfile -File $ScriptPath -NonInteractive)).Trim() -Message "A script argument named -NonInteractive must not count."
+        } Finally {
+            Remove-Item -LiteralPath $ScriptPath -Force -ErrorAction SilentlyContinue
+        }
+    }
+} Else {
+    Skip-TestCase -Name "Get-OZOUserInteractive honours -NonInteractive (needs an interactive session)"
 }
 
 Invoke-TestCase -Name "Get-OZOSecureRandomIndex" -Test {

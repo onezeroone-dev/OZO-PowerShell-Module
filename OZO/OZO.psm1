@@ -135,15 +135,40 @@ Function Get-OZOUserInteractive {
         .SYNOPSIS
         See description.
         .DESCRIPTION
-        Returns True if the PowerShell session is user-interactive and otherwise False.
+        Returns True if the PowerShell session is user-interactive and otherwise False. A session is not user-interactive when the process is not interactive, or when PowerShell was started with -NonInteractive (in which case prompts such as Read-Host fail).
         .EXAMPLE
         Get-OZOUserInteractive
         True
         .LINK
         https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Get-OZOUserInteractive.md
     #>
+    # Determine if the process is not user-interactive (e.g., a service or a task that runs whether or not a user is logged on)
+    If ([System.Environment]::UserInteractive -eq $false) {
+        # Process is not user-interactive; return
+        return $false
+    }
+    # Iterate through the host's command-line arguments, skipping the executable path
+    ForEach ($Argument in @([System.Environment]::GetCommandLineArgs() | Select-Object -Skip 1)) {
+        # Determine if the argument is not a host parameter (a script path passed without -File); everything after it belongs to the script
+        If ($Argument -notmatch '^(-|/)') {
+            # Argument is a script path; stop looking
+            break
+        }
+        # Get the parameter name without its leading dashes or slash, in lower case
+        [String]$Name = $Argument.TrimStart('-','/').ToLowerInvariant()
+        # Determine if the parameter starts a script or command; everything after it belongs to the script or command
+        If (@("f","file","c","command","e","ec","enc","encodedcommand","cwa","commandwithargs") -contains $Name) {
+            # Parameter starts a script or command; stop looking
+            break
+        }
+        # Determine if the parameter is -NonInteractive or an abbreviation of it (at least "-non")
+        If ($Name.Length -ge 3 -And "noninteractive".StartsWith($Name)) {
+            # PowerShell was started with -NonInteractive; return
+            return $false
+        }
+    }
     # Return
-    return [System.Environment]::UserInteractive
+    return $true
 }
 
 Function Get-OZOYesNo {
