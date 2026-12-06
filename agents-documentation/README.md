@@ -39,7 +39,7 @@ anyone new. Commela builds the credits in the repo's root README from this
 list, so keep it accurate and don't remove past contributors.
 
 - Claude (consultant): onboarding setup and coordination
-- Pshelly: PowerShell expert; onboarding plan
+- Pshelly: PowerShell expert; onboarding plan; found the -NonInteractive issue in Get-OZOUserInteractive (2026-12-05)
 
 ## Project handoff rules
 

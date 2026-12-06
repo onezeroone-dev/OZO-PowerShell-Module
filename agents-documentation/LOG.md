@@ -2,6 +2,12 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-05 (fix for -NonInteractive, from the OZO Lab rework)
+
+- Agents: consultant (Pshelly found the issue in the OZO Lab work)
+- Branch `fix-get-ozouserinteractive-noninteractive`: `Get-OZOUserInteractive` returns False under `-NonInteractive`; version 1.8.1, CHANGELOG, documentation page and a smoke test that fails on 1.8.0. 12/12 on 7 and 5.1.
+- The human published 1.8.0 on 2026-12-05. 1.8.1 waits for the human's decision on D2.
+
 ## 2026-12-04
 
 - Agents: consultant, Pshelly
