@@ -30,3 +30,9 @@ supersedes the old one, and note that in the old entry.
 - **Decision (the human, from PaulBlart's M1 in [SECURITY-REVIEW-2026-12-07.md](SECURITY-REVIEW-2026-12-07.md)):** when `-UseSsl` is used and `[System.Net.ServicePointManager]::ServerCertificateValidationCallback` is set, `Send-OZOMail` refuses to send with `-Credential` unless the caller adds a new explicit switch (such as `-AllowCustomCertificateValidation`); without `-Credential` it warns and sends. Don't null the callback (process-wide).
 - **Also decided:** 1.9.0 waits for a live test of the TLS path (STARTTLS stripped, untrusted certificate, trusted certificate) against a real Postfix (PaulBlart's L2).
 - **Why:** a session-wide "accept any certificate" override, common in admin scripts, would otherwise expose SMTP credentials to an on-path attacker; unit fakes can't prove the real SmtpClient fails closed.
+
+## D5: Run the live TLS tests from the OZO AD Lab client, with a throwaway lab CA (2026-12-08)
+
+- **Decision (the human):** the live STARTTLS tests run from the rebuilt OZO AD Lab Windows 11 client, not the human's workstation. Linny's throwaway lab CA root is imported into that client's `LocalMachine\Root`. The tester reads the relay log with a separate, restricted SSH key, never the agents' root key.
+- **Alternatives:** the workstation (trust-store change on the human's own machine); a Microsoft AD CS on the DC (more realistic, but much more setup than this test needs; worth it later for LDAPS or auto-enrolment).
+- **Why:** keeps trust-store changes in a disposable VM, tests from a real domain member, and shares the Pester and PowerShell 7 setup with OZOAD's integration run. The human prefers simple.
