@@ -2,6 +2,13 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-08 (release v1.9.0)
+
+- Agents: consultant, Pshelly, Commela, Contesta
+- Empty-credential refusal, whoami full path, Copilot credit (the human's answers); Contesta Green and sound, 321 passed
+- Merged PR #13 (68d16ed); released https://github.com/onezeroone-dev/OZO-PowerShell-Module/releases/tag/v1.9.0
+- Repo moved to `development`; Gallery publish is the human's next step
+
 ## 2026-12-08 (release gates)
 
 - Agents: consultant, Pshelly, Commela, Lawra, Contesta

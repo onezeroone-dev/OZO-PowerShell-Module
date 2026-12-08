@@ -2,9 +2,11 @@
 
 Last handoff: 2026-12-08
 
-OZO **1.9.0** is ready for release, on branch
-`fix-get-ozouserinteractive-noninteractive` (it moves to `development` at
-merge-release). It replaces the never-released 1.8.1 (D3). Every gate has
+OZO **1.9.0 is merged and released on GitHub** (2026-12-08: PR #13, squash
+commit 68d16ed, https://github.com/onezeroone-dev/OZO-PowerShell-Module/releases/tag/v1.9.0).
+The repo now works on `development` (rebuilt from `main`; the old feature
+branch is deleted). **Not yet on the PowerShell Gallery:** the human signs and
+publishes. It replaces the never-released 1.8.1 (D3). Every gate has
 passed: the live STARTTLS gate (9/9 on 5.1 and 7 from the AD lab client,
 D4/D5), PaulBlart's security review (no critical or high), Commela's docs,
 Lawra's final check (no blockers; D7) and Contesta's official run and audit
@@ -33,15 +35,13 @@ check returns before any connection). CHANGELOG date set to 2026-Dec-08.
 
 ## Blocker
 
-None. merge-release waits for the human's go-ahead.
+None.
 
 ## Next steps
 
-1. **Ask the human:** "OK to run merge-release for OZO v1.9.0?" and the
-   Copilot question below. If yes, run the `merge-release` skill; set the
-   CHANGELOG 1.9.0 date (`CHANGELOG.md:5`, now 2026-Dec-07) to the release
-   date first. The human signs and publishes; then OZO-Lab raises its
-   OZO 1.8.0 pin.
+1. **The human:** sign and publish OZO 1.9.0 to the PowerShell Gallery
+   (OZO-Publish-PowerShell, Sectigo). Then OZO-Lab raises its OZO 1.8.0
+   pin.
 2. **Test follow-ups (Pshelly, for 1.9.1 or later; not blocking):**
    F1 (Contesta): `Tests/Unit/Test-OZOLocalAdministrator.Tests.ps1:16-23`
    can't tell "whoami failed or printed nothing" from "not in
