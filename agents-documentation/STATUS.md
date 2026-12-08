@@ -13,6 +13,12 @@ Lawra's final check (no blockers; D7) and Contesta's official run and audit
 mutants killed, listed in [KNOWLEDGE.md](KNOWLEDGE.md)). The 5.1
 null-credential prompt hang that blocked the release is fixed (D6).
 
+**After this handoff (2026-12-08):** Commela added
+`Documentation/Verified-Upgrade.md` and replaced the CHANGELOG's unsafe
+upgrade steps with a pointer to it (PaulBlart's finding M2; procedure by
+Pshelly, reviewed by PaulBlart). Docs only; the unit suite still passes in
+both editions (Commela's run), so Contesta's verdict above stands.
+
 ## Blocker
 
 None. merge-release waits for the human's go-ahead.
