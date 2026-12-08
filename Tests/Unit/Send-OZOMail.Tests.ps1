@@ -1,0 +1,336 @@
+BeforeAll {
+    # Load the module under test and the fake SMTP client
+    . (Join-Path -Path $PSScriptRoot -ChildPath "..\Support\Import-OZOUnderTest.ps1")
+    . (Join-Path -Path $PSScriptRoot -ChildPath "..\Support\OZOTestDoubles.ps1")
+    # Safety: every test uses a server in the reserved .invalid domain (RFC 2606), which never resolves, so even if the
+    # SmtpClient mock failed to apply, no message could be delivered anywhere
+    $script:Server = "smtp.ozo-test.invalid"
+    # The arguments every test starts from
+    $script:BaseArguments = @{
+        To         = @("to@example.com")
+        From       = "from@example.com"
+        Subject    = "OZO test"
+        Body       = "This message is never sent."
+        MailServer = $script:Server
+    }
+}
+
+Describe "Send-OZOMail" {
+    BeforeEach {
+        # The failure the next fake client simulates, and the clients created
+        $script:SmtpFailure = "None"
+        $script:Clients = [System.Collections.Generic.List[Object]]::new()
+        # The reachability check (a private TCP probe) succeeds unless a test says otherwise
+        Mock -CommandName Test-OZOTcpPort -ModuleName OZO -MockWith { $true }
+        # Pass every other New-Object call (the message and its attachments) to the real cmdlet; Pester 6 has no implicit fall-through
+        Mock -CommandName New-Object -ModuleName OZO -MockWith { Microsoft.PowerShell.Utility\New-Object @PesterBoundParameters }
+        # Replace the SMTP client with a fake that records the message and never connects
+        Mock -CommandName New-Object -ModuleName OZO -ParameterFilter { $TypeName -match '(^|\.)SmtpClient$' } -MockWith {
+            $Client = New-OZOFakeSmtpClient -HostName $ArgumentList[0] -Port $ArgumentList[1] -Failure $script:SmtpFailure
+            $script:Clients.Add($Client)
+            $Client
+        }
+    }
+
+    Context "when the server is unreachable" {
+        BeforeEach {
+            Mock -CommandName Test-OZOTcpPort -ModuleName OZO -MockWith { $false }
+        }
+        It "returns False, writes a ConnectionError and creates no SMTP client" {
+            $Errors = $null
+            $Result = @(Send-OZOMail @script:BaseArguments -ErrorAction SilentlyContinue -ErrorVariable Errors)
+            $Result.Count | Should -Be 1
+            $Result[0] | Should -BeOfType [Boolean]
+            $Result[0] | Should -BeFalse
+            @($Errors).Count | Should -Be 1
+            $Errors[0].CategoryInfo.Category | Should -Be ([System.Management.Automation.ErrorCategory]::ConnectionError)
+            $Errors[0].TargetObject | Should -Be $script:Server
+            Should -Invoke -CommandName New-Object -ModuleName OZO -Times 0 -Exactly -ParameterFilter { $TypeName -match 'SmtpClient' }
+        }
+        It "throws when the caller sets -ErrorAction Stop" {
+            { Send-OZOMail @script:BaseArguments -ErrorAction Stop } | Should -Throw "*Unable to connect*"
+        }
+    }
+
+    Context "when the server is reachable" {
+        It "checks the server on port 25" {
+            $null = Send-OZOMail @script:BaseArguments
+            Should -Invoke -CommandName Test-OZOTcpPort -ModuleName OZO -Times 1 -Exactly -ParameterFilter { $ComputerName -eq $script:Server -and $Port -eq 25 }
+        }
+        It "sends one message through a client for the server on port 25, returns True once and disposes of the client" {
+            $Result = @(Send-OZOMail @script:BaseArguments)
+            $Result.Count | Should -Be 1
+            $Result[0] | Should -BeOfType [Boolean]
+            $Result[0] | Should -BeTrue
+            $script:Clients.Count | Should -Be 1
+            $script:Clients[0].HostName | Should -Be $script:Server
+            $script:Clients[0].Port | Should -Be 25
+            $script:Clients[0].Sent.Count | Should -Be 1
+            $script:Clients[0].Disposed | Should -BeTrue
+        }
+        It "sets the sender, subject and body" {
+            $null = Send-OZOMail @script:BaseArguments
+            $Sent = $script:Clients[0].Sent[0]
+            $Sent.From | Should -Be "from@example.com"
+            $Sent.Subject | Should -BeExactly "OZO test"
+            $Sent.Body | Should -BeExactly "This message is never sent."
+        }
+        It "adds every To, Cc and Bcc recipient from arrays" {
+            $Arguments = $script:BaseArguments.Clone()
+            $Arguments.To = @("a@example.com", "b@example.com")
+            $Arguments.Cc = @("c@example.com", "d@example.com")
+            $Arguments.Bcc = @("e@example.com")
+            $null = Send-OZOMail @Arguments
+            $Sent = $script:Clients[0].Sent[0]
+            $Sent.To | Should -Be @("a@example.com", "b@example.com")
+            $Sent.Cc | Should -Be @("c@example.com", "d@example.com")
+            $Sent.Bcc | Should -Be @("e@example.com")
+        }
+        It "accepts a comma-separated list in a single string" {
+            $Arguments = $script:BaseArguments.Clone()
+            $Arguments.To = "a@example.com, b@example.com"
+            $Arguments.Cc = "c@example.com,d@example.com"
+            $null = Send-OZOMail @Arguments
+            $script:Clients[0].Sent[0].To | Should -Be @("a@example.com", "b@example.com")
+            $script:Clients[0].Sent[0].Cc | Should -Be @("c@example.com", "d@example.com")
+        }
+        It "accepts display names in 'Name <address>' form" {
+            $Arguments = $script:BaseArguments.Clone()
+            $Arguments.To = "OZO Info <info@example.com>"
+            $Arguments.From = "One Zero One Noreply <noreply@example.com>"
+            $null = Send-OZOMail @Arguments
+            $Sent = $script:Clients[0].Sent[0]
+            $Sent.To | Should -Be @("info@example.com")
+            $Sent.ToDisplay | Should -Be @("OZO Info")
+            $Sent.From | Should -Be "noreply@example.com"
+            $Sent.FromDisplay | Should -Be "One Zero One Noreply"
+        }
+        It "sends with no Cc or Bcc when they are omitted" {
+            $null = Send-OZOMail @script:BaseArguments
+            @($script:Clients[0].Sent[0].Cc).Count | Should -Be 0
+            @($script:Clients[0].Sent[0].Bcc).Count | Should -Be 0
+        }
+    }
+
+    Context "attachments" {
+        BeforeEach {
+            $script:FileA = Join-Path -Path $TestDrive -ChildPath "report.txt"
+            $script:FileB = Join-Path -Path $TestDrive -ChildPath "data [1].csv"
+            Set-Content -LiteralPath $script:FileA -Value "report"
+            Set-Content -LiteralPath $script:FileB -Value "data"
+        }
+        It "attaches each file, including a name with brackets, and releases the files afterwards" {
+            $Arguments = $script:BaseArguments.Clone()
+            $Arguments.Attachments = @($script:FileA, $script:FileB)
+            Send-OZOMail @Arguments | Should -BeTrue
+            $script:Clients[0].Sent[0].Attachments | Should -Be @("report.txt", "data [1].csv")
+            # The message's disposal closes the attachment streams; a leaked handle would make this removal fail on Windows
+            { Remove-Item -LiteralPath $script:FileA, $script:FileB -ErrorAction Stop } | Should -Not -Throw
+        }
+        It "resolves a relative path against the PowerShell location, not the process directory" {
+            $Arguments = $script:BaseArguments.Clone()
+            $Arguments.Attachments = @(".\report.txt")
+            Push-Location -LiteralPath $TestDrive
+            Try {
+                Send-OZOMail @Arguments | Should -BeTrue
+            } Finally {
+                Pop-Location
+            }
+            $script:Clients[0].Sent[0].Attachments | Should -Be @("report.txt")
+        }
+        It "returns False, writes an ObjectNotFound error and sends nothing when a file is missing" {
+            $Missing = Join-Path -Path $TestDrive -ChildPath "missing.txt"
+            $Arguments = $script:BaseArguments.Clone()
+            $Arguments.Attachments = @($script:FileA, $Missing)
+            $Errors = $null
+            $Result = @(Send-OZOMail @Arguments -ErrorAction SilentlyContinue -ErrorVariable Errors)
+            $Result | Should -Be @($false)
+            @($Errors).Count | Should -Be 1
+            $Errors[0].CategoryInfo.Category | Should -Be ([System.Management.Automation.ErrorCategory]::ObjectNotFound)
+            $Errors[0].TargetObject | Should -Be $Missing
+            $script:Clients.Count | Should -Be 0
+            # The message holding the first attachment was still disposed of
+            { Remove-Item -LiteralPath $script:FileA -ErrorAction Stop } | Should -Not -Throw
+        }
+        It "treats a folder as a missing file" {
+            $Arguments = $script:BaseArguments.Clone()
+            $Arguments.Attachments = @($TestDrive)
+            Send-OZOMail @Arguments -ErrorAction SilentlyContinue | Should -BeFalse
+            $script:Clients.Count | Should -Be 0
+        }
+    }
+
+    Context "invalid addresses" {
+        It "throws, and creates no SMTP client, for an invalid <Field> address" -ForEach @(
+            @{ Field = "To"; Value = "not an address" }
+            @{ Field = "Cc"; Value = "not an address" }
+            @{ Field = "Bcc"; Value = "not an address" }
+            @{ Field = "From"; Value = "not an address" }
+        ) {
+            $Arguments = $script:BaseArguments.Clone()
+            $Arguments[$Field] = $Value
+            { Send-OZOMail @Arguments } | Should -Throw
+            $script:Clients.Count | Should -Be 0
+        }
+    }
+
+    Context "when sending fails" {
+        It "returns False and writes the error for a <Failure> failure, and disposes of the client" -ForEach @(
+            @{ Failure = "Smtp"; ExceptionType = [System.Net.Mail.SmtpException] }
+            @{ Failure = "InvalidOperation"; ExceptionType = [System.InvalidOperationException] }
+        ) {
+            $script:SmtpFailure = $Failure
+            $Errors = $null
+            $Result = @(Send-OZOMail @script:BaseArguments -ErrorAction SilentlyContinue -ErrorVariable Errors)
+            $Result | Should -Be @($false)
+            # -ErrorVariable also collects the exception the function caught, as PowerShell does for any handled exception in an advanced function, so the rewritten error is the last of two
+            @($Errors).Count | Should -Be 2
+            $Errors[-1].Exception | Should -BeOfType $ExceptionType
+            $script:Clients[0].Disposed | Should -BeTrue
+        }
+        It "lets any other exception through as a terminating error, and still disposes of the client" {
+            $script:SmtpFailure = "IO"
+            { Send-OZOMail @script:BaseArguments } | Should -Throw -ExceptionType ([System.IO.IOException])
+            $script:Clients[0].Disposed | Should -BeTrue
+        }
+    }
+
+    Context "parameter validation" {
+        It "rejects an empty <Field> before checking the server" -ForEach @(
+            @{ Field = "From" }
+            @{ Field = "Subject" }
+            @{ Field = "Body" }
+            @{ Field = "MailServer" }
+        ) {
+            $Arguments = $script:BaseArguments.Clone()
+            # A missing mandatory parameter would prompt in an interactive session; an empty string is rejected without one
+            $Arguments[$Field] = ""
+            { Send-OZOMail @Arguments } | Should -Throw
+            Should -Invoke -CommandName Test-OZOTcpPort -ModuleName OZO -Times 0 -Exactly
+        }
+        It "rejects an empty To list before checking the server" {
+            $Arguments = $script:BaseArguments.Clone()
+            $Arguments.To = @()
+            { Send-OZOMail @Arguments } | Should -Throw
+            Should -Invoke -CommandName Test-OZOTcpPort -ModuleName OZO -Times 0 -Exactly
+        }
+    }
+    Context "opt-in port, STARTTLS, credential and HTML body" {
+        BeforeAll {
+            # A credential whose password is a unique marker, so any leak of it into output can be found
+            $script:Secret = "OZO-SECRET-" + [Guid]::NewGuid().ToString("N")
+            $SecurePassword = [System.Security.SecureString]::new()
+            ForEach ($Character in $script:Secret.ToCharArray()) { $SecurePassword.AppendChar($Character) }
+            $script:Credential = [PSCredential]::new("ozo-user", $SecurePassword)
+        }
+        It "uses port 25, no STARTTLS, no credential and a plain-text body by default" {
+            Send-OZOMail @script:BaseArguments | Should -BeTrue
+            $script:Clients[0].Port | Should -Be 25
+            $script:Clients[0].EnableSsl | Should -BeFalse
+            $script:Clients[0].Credentials | Should -BeNullOrEmpty
+            $script:Clients[0].Sent[0].IsBodyHtml | Should -BeFalse
+        }
+        It "checks and uses the port given with -Port" {
+            Send-OZOMail @script:BaseArguments -Port 587 | Should -BeTrue
+            Should -Invoke -CommandName Test-OZOTcpPort -ModuleName OZO -Times 1 -Exactly -ParameterFilter { $ComputerName -eq $script:Server -and $Port -eq 587 }
+            $script:Clients[0].Port | Should -Be 587
+        }
+        It "rejects the port <BadPort>" -ForEach @(@{ BadPort = 0 }, @{ BadPort = 65536 }) {
+            { Send-OZOMail @script:BaseArguments -Port $BadPort } | Should -Throw
+            Should -Invoke -CommandName Test-OZOTcpPort -ModuleName OZO -Times 0 -Exactly
+        }
+        It "turns on STARTTLS before sending with -UseSsl" {
+            Send-OZOMail @script:BaseArguments -Port 587 -UseSsl | Should -BeTrue
+            $script:Clients[0].EnableSsl | Should -BeTrue
+            # EnableSsl was already set when Send ran
+            $script:Clients[0].Sent[0].EnableSsl | Should -BeTrue
+        }
+        It "returns False, sending nothing further, when STARTTLS fails" {
+            # SmtpClient reports a server without STARTTLS, or an untrusted certificate, as an SmtpException from Send
+            $script:SmtpFailure = "Smtp"
+            Send-OZOMail @script:BaseArguments -UseSsl -ErrorAction SilentlyContinue | Should -BeFalse
+            $script:Clients[0].Disposed | Should -BeTrue
+        }
+        It "warns that port 465 expects implicit TLS, which isn't supported" {
+            $Warnings = $null
+            $null = Send-OZOMail @script:BaseArguments -Port 465 -UseSsl -WarningVariable Warnings -WarningAction SilentlyContinue
+            @($Warnings).Count | Should -Be 1
+            [String]$Warnings[0] | Should -Match "implicit TLS"
+        }
+        It "doesn't warn about port 465 without -UseSsl" {
+            $Warnings = $null
+            $null = Send-OZOMail @script:BaseArguments -Port 465 -WarningVariable Warnings -WarningAction SilentlyContinue
+            @($Warnings).Count | Should -Be 0
+        }
+        It "hands the credential to the client with -UseSsl" {
+            Send-OZOMail @script:BaseArguments -Port 587 -UseSsl -Credential $script:Credential | Should -BeTrue
+            $Network = $script:Clients[0].Credentials
+            $Network | Should -BeOfType [System.Net.NetworkCredential]
+            $Network.UserName | Should -BeExactly "ozo-user"
+            $Network.Password | Should -BeExactly $script:Secret
+        }
+        It "refuses a credential without -UseSsl, before connecting, without naming the password" {
+            $Thrown = $null
+            Try { $null = Send-OZOMail @script:BaseArguments -Credential $script:Credential } Catch { $Thrown = $_ }
+            $Thrown | Should -Not -BeNullOrEmpty
+            $Thrown.Exception | Should -BeOfType [System.ArgumentException]
+            $Thrown.Exception.ParamName | Should -Be "Credential"
+            ($Thrown | Out-String) | Should -Not -Match ([Regex]::Escape($script:Secret))
+            Should -Invoke -CommandName Test-OZOTcpPort -ModuleName OZO -Times 0 -Exactly
+            $script:Clients.Count | Should -Be 0
+        }
+        It "rejects a null credential" {
+            { Send-OZOMail @script:BaseArguments -UseSsl -Credential $null } | Should -Throw
+        }
+        It "never writes the password or user name to any stream, on success or failure (<Failure>)" -ForEach @(@{ Failure = "None" }, @{ Failure = "Smtp" }, @{ Failure = "IO" }) {
+            $script:SmtpFailure = $Failure
+            $Streams = @(& {
+                    Try {
+                        Send-OZOMail @script:BaseArguments -UseSsl -Credential $script:Credential -Verbose -ErrorAction Continue
+                    } Catch {
+                        $_
+                    }
+                } *>&1)
+            $Text = ($Streams | ForEach-Object { $_ | Out-String }) -join "`n"
+            $Text | Should -Not -BeNullOrEmpty
+            $Text | Should -Not -Match ([Regex]::Escape($script:Secret))
+            $Text | Should -Not -Match "ozo-user"
+        }
+        It "sends the body as HTML with -BodyAsHtml" {
+            $Arguments = $script:BaseArguments.Clone()
+            $Arguments.Body = "<p>Hello</p>"
+            Send-OZOMail @Arguments -BodyAsHtml | Should -BeTrue
+            $script:Clients[0].Sent[0].IsBodyHtml | Should -BeTrue
+            $script:Clients[0].Sent[0].Body | Should -BeExactly "<p>Hello</p>"
+        }
+    }
+}
+
+Describe "Test-OZOTcpPort (private)" {
+    BeforeAll {
+        # Listen on a free loopback port; nothing leaves the computer
+        $script:Listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+        $script:Listener.Start()
+        $script:OpenPort = ([System.Net.IPEndPoint]$script:Listener.LocalEndpoint).Port
+        # Find a loopback port with nothing listening: take a free one and release it at once
+        $Probe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+        $Probe.Start()
+        $script:ClosedPort = ([System.Net.IPEndPoint]$Probe.LocalEndpoint).Port
+        $Probe.Stop()
+    }
+    AfterAll {
+        $script:Listener.Stop()
+    }
+    It "is not exported" {
+        Get-Command -Name Test-OZOTcpPort -Module OZO -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+    }
+    It "returns True for a port that accepts connections" {
+        & $script:OZOModule { param($Port) Test-OZOTcpPort -ComputerName "127.0.0.1" -Port $Port } $script:OpenPort | Should -BeTrue
+    }
+    It "returns False, without an error, for a port that refuses connections" {
+        $Result = @(& $script:OZOModule { param($Port) Test-OZOTcpPort -ComputerName "127.0.0.1" -Port $Port -ErrorAction Stop } $script:ClosedPort)
+        $Result.Count | Should -Be 1
+        $Result[0] | Should -BeOfType [Boolean]
+        $Result[0] | Should -BeFalse
+    }
+}

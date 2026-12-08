@@ -12,9 +12,15 @@ supersedes the old one, and note that in the old entry.
   branch out before onboarding started.
 - **Revisit if:** a milestone grows large enough to want its own branch.
 
-## D2: Get-OZOUserInteractive returns False under -NonInteractive (1.8.1, 2026-12-05, awaiting the human)
+## D2: Get-OZOUserInteractive returns False under -NonInteractive (1.8.1, 2026-12-05; approved by the human 2026-12-07)
 
-- **Decision (proposed):** besides `[Environment]::UserInteractive`, check the host's own parameters (`GetCommandLineArgs()`, stopping at `-File`, `-Command`, `-EncodedCommand`, `-CommandWithArgs` or a script path) for `-NonInteractive` or an abbreviation of at least `-non`. On branch `fix-get-ozouserinteractive-noninteractive`, version 1.8.1.
+- **Decision (approved by the human 2026-12-07: change the default, treated as a bug fix because the docs already promised False):** besides `[Environment]::UserInteractive`, check the host's own parameters (`GetCommandLineArgs()`, stopping at `-File`, `-Command`, `-EncodedCommand`, `-CommandWithArgs` or a script path) for `-NonInteractive` or an abbreviation of at least `-non`. On branch `fix-get-ozouserinteractive-noninteractive`, version 1.8.1.
 - **Alternatives:** an opt-in switch that keeps the old default, which is what the project handoff rule asks for.
 - **Why:** The human asked for the fix to be made directly, rather than as an issue. The documentation already promised False for a non-user-interactive session, and in a `-NonInteractive` session prompts crash anyway. The compatibility risk: a script that uses the function as a gate and is launched with `-NonInteractive` will now stop, where before it carried on. The consultant judged that correct, but it's the human's call before merging.
 - **Revisit if:** the human prefers the opt-in form.
+
+## D3: Version 1.9.0, with the review fixes and opt-in features (2026-12-07)
+
+- **Decision (the human):** fix everything in [REVIEW-2026-12-07.md](REVIEW-2026-12-07.md) M1 to M3 and S1 to S8, plus `[OutputType()]` on every function, and add opt-in features: `Send-OZOMail -Port`, `-UseSsl`, `-Credential` (and `-BodyAsHtml`), and `New-OZOSecurePassword -RequireEachClass` and `-AsSecureString`. Release as **1.9.0**, which includes the D2 fix (so there is no separate 1.8.1). Retire `Tests/ozo-tests.ps1`: the Pester suite covers it.
+- **Not done:** `[CmdletBinding()]` on the four bare functions (breaks OZO-Publish-PowerShell's `Test-OZOLocalAdministrator -eq $true` calls).
+- **Why:** one signing round for all of it; every change is backwards compatible or opt-in. PaulBlart reviews the credential and TLS handling before publishing.

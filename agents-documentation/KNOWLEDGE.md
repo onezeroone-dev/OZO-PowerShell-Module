@@ -5,22 +5,24 @@ Labels: **Verified** (observed or tested, with evidence) · **Inferred**
 
 ## Environment and commands
 
-- **Existing tests (smoke script, not Pester):** from any folder,
-  `pwsh -NoProfile -File .\Tests\ozo-tests.ps1` and
-  `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\ozo-tests.ps1`.
-  It imports the module from the repo's `OZO\OZO.psd1`, prints
-  `[PASS]`/`[FAIL]` lines and exits 1 on any failure. It replaces
-  `Read-Host` and `Test-NetConnection` with functions inside the module
-  scope, so it never prompts or sends mail. **Verified** (2026-12-04,
-  Pshelly): 11 passed, 0 failed, 0 skipped, exit 0, in both pwsh 7 and
-  Windows PowerShell 5.1.26100.
-- **Static checks:** `Invoke-ScriptAnalyzer -Path . -Recurse -Severity
-  Warning,Error` (PSScriptAnalyzer 1.25.0 on the workstation; the repo has
-  no settings file). **Verified** (2026-12-04): in `OZO.psm1`, one warning,
-  PSUseShouldProcessForStateChangingFunctions on `New-OZOSecurePassword`
-  (line 200; a false positive in spirit, since it changes nothing). The other
-  9 warnings are in `Tests/ozo-tests.ps1` (Write-Host, plural nouns, the
-  `Read-Host` override).
+- **Unit tests (Pester 5.5+), from the repository root, in both editions:**
+  `pwsh -NoProfile -File .\Tests\Invoke-UnitTests.ps1` and
+  `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-UnitTests.ps1`.
+  Exit 0 only when the run passed; otherwise the number of failures (at
+  least 1). `-IncludeKnownIssues` also runs the tests tagged `KnownIssue`
+  (open findings, expected to fail; each also carries the finding ID). The
+  tests import the repo's `OZO\OZO.psd1` (never an installed copy), mock
+  everything external and never send mail (fake SmtpClient plus the
+  unresolvable `smtp.ozo-test.invalid`). **Verified** (2026-12-07,
+  Pshelly): 295 passed, 0 failed, 1 skipped, 10 not run (C1, C2), exit 0,
+  on 7.6.10 and 5.1.26100. `Tests/ozo-tests.ps1` was retired (D3).
+- **Help edits need a test run.** `Tests/Unit/Module.Tests.ps1` reads the
+  comment-based help (description, example, documentation link, every
+  parameter documented, synopsis) and the README function list, so a
+  help-only or README change is not documentation-only in this repo.
+- **Static checks:** `Invoke-ScriptAnalyzer -Path . -Recurse -Settings
+  .\PSScriptAnalyzerSettings.psd1` (Error and Warning). **Verified**
+  (2026-12-07): no findings. Also `Test-ModuleManifest .\OZO\OZO.psd1`.
 - **Tooling on the workstation:** Pester 6.2.0 and 3.4.0 (the 5.1 inbox
   copy), PSScriptAnalyzer 1.25.0. **Verified** (2026-12-04).
 
