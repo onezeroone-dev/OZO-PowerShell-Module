@@ -18,6 +18,8 @@ Install-Module -Name OZO
 
 To install it for your account only, without elevation, add `-Scope CurrentUser`.
 
+Upgrading from version 1.7.0 or earlier, which was signed with an older code-signing certificate, needs an extra step: follow [Verified upgrade across the code-signing certificate change](Documentation/Verified-Upgrade.md). The [upgrading notes in the change log](CHANGELOG.md#upgrading-from-version-170-or-earlier) explain why.
+
 ## Getting started
 
 Import the module to make its functions available in your script or console:
