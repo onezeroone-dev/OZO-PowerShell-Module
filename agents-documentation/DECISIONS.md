@@ -11,3 +11,40 @@ supersedes the old one, and note that in the old entry.
 - **Why:** decided by the human, 2026-12-04; the consultant checked the
   branch out before onboarding started.
 - **Revisit if:** a milestone grows large enough to want its own branch.
+
+## D2: Get-OZOUserInteractive returns False under -NonInteractive (1.8.1, 2026-12-05; approved by the human 2026-12-07)
+
+- **Decision (approved by the human 2026-12-07: change the default, treated as a bug fix because the docs already promised False):** besides `[Environment]::UserInteractive`, check the host's own parameters (`GetCommandLineArgs()`, stopping at `-File`, `-Command`, `-EncodedCommand`, `-CommandWithArgs` or a script path) for `-NonInteractive` or an abbreviation of at least `-noni` (corrected 2026-12-07: pwsh rejects `-non` as ambiguous). On branch `fix-get-ozouserinteractive-noninteractive`, version 1.8.1.
+- **Alternatives:** an opt-in switch that keeps the old default, which is what the project handoff rule asks for.
+- **Why:** The human asked for the fix to be made directly, rather than as an issue. The documentation already promised False for a non-user-interactive session, and in a `-NonInteractive` session prompts crash anyway. The compatibility risk: a script that uses the function as a gate and is launched with `-NonInteractive` will now stop, where before it carried on. The consultant judged that correct, but it's the human's call before merging.
+- **Revisit if:** the human prefers the opt-in form.
+
+## D3: Version 1.9.0, with the review fixes and opt-in features (2026-12-07)
+
+- **Decision (the human):** fix everything in [REVIEW-2026-12-07.md](REVIEW-2026-12-07.md) M1 to M3 and S1 to S8, plus `[OutputType()]` on every function, and add opt-in features: `Send-OZOMail -Port`, `-UseSsl`, `-Credential` (and `-BodyAsHtml`), and `New-OZOSecurePassword -RequireEachClass` and `-AsSecureString`. Release as **1.9.0**, which includes the D2 fix (so there is no separate 1.8.1). Retire `Tests/ozo-tests.ps1`: the Pester suite covers it.
+- **Not done:** `[CmdletBinding()]` on the four bare functions (breaks OZO-Publish-PowerShell's `Test-OZOLocalAdministrator -eq $true` calls).
+- **Why:** one signing round for all of it; every change is backwards compatible or opt-in. PaulBlart reviews the credential and TLS handling before publishing.
+
+## D4: Send-OZOMail refuses credentials when certificate checking is overridden; live TLS test before release (2026-12-07)
+
+- **Decision (the human, from PaulBlart's M1 in [SECURITY-REVIEW-2026-12-07.md](SECURITY-REVIEW-2026-12-07.md)):** when `-UseSsl` is used and `[System.Net.ServicePointManager]::ServerCertificateValidationCallback` is set, `Send-OZOMail` refuses to send with `-Credential` unless the caller adds a new explicit switch (such as `-AllowCustomCertificateValidation`); without `-Credential` it warns and sends. Don't null the callback (process-wide).
+- **Also decided:** 1.9.0 waits for a live test of the TLS path (STARTTLS stripped, untrusted certificate, trusted certificate) against a real Postfix (PaulBlart's L2).
+- **Why:** a session-wide "accept any certificate" override, common in admin scripts, would otherwise expose SMTP credentials to an on-path attacker; unit fakes can't prove the real SmtpClient fails closed.
+
+## D5: Run the live TLS tests from the OZO AD Lab client, with a throwaway lab CA (2026-12-08)
+
+- **Decision (the human):** the live STARTTLS tests run from the rebuilt OZO AD Lab Windows 11 client, not the human's workstation. Linny's throwaway lab CA root is imported into that client's `LocalMachine\Root`. The tester reads the relay log with a separate, restricted SSH key, never the agents' root key.
+- **Alternatives:** the workstation (trust-store change on the human's own machine); a Microsoft AD CS on the DC (more realistic, but much more setup than this test needs; worth it later for LDAPS or auto-enrolment).
+- **Why:** keeps trust-store changes in a disposable VM, tests from a real domain member, and shares the Pester and PowerShell 7 setup with OZOAD's integration run. The human prefers simple.
+
+## D6: Reject a null Send-OZOMail credential in the body (2026-12-08)
+
+- **Decision:** `-Credential` is a plain `[PSCredential]`; the function rejects `$null` as its first statement with a `ParameterBindingException` (error ID `ParameterArgumentValidationError,Send-OZOMail`, category InvalidData), instead of `[ValidateNotNull()]`.
+- **Alternatives:** keep `[ValidateNotNull()]` (prompts for a credential on `$null`; hangs under PowerShell Direct on 5.1).
+- **Why:** Contesta found the hang on the AD lab client; Pshelly showed the prompt happens in both editions. The visible error stays the same; only the exact exception type (now the base `ParameterBindingException`) and its empty `.ParameterName` differ, and `-Credential` is new in 1.9.0. Consultant's call under the human's "use good judgement" (2026-12-08).
+- **Revisit if:** a caller needs `.ParameterName` on the error.
+
+## D7: Lawra's final-check wording (2026-12-08)
+
+- **Decision:** the README trademark line names Active Directory and Visual Studio Code; "VS Code" became "Visual Studio Code"; the `New-OZOSecurePassword` help and docs say `-RequireEachClass` meets the *character requirement* of the AD complexity rule (three of five categories) and that the rule also rejects account or full names and minimum length is separate; SECURITY.md says fixes, like the module, come with no warranty.
+- **Why:** Lawra's final check (no blockers): the old AD sentence overclaimed. The Copilot credit for 1.8.0 is left unchanged until the human confirms it (open question).

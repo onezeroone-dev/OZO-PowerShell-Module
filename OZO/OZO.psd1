@@ -6,9 +6,9 @@
     # Script module or binary module file associated with this manifest.
     RootModule = 'OZO.psm1'
     # Version number of this module.
-    ModuleVersion = '1.8.0'
+    ModuleVersion = '1.9.0'
     # Supported PSEditions
-    # CompatiblePSEditions = @()
+    CompatiblePSEditions = @('Desktop','Core')
     # ID used to uniquely identify this module
     GUID = 'c3ef00b7-bd75-482f-bbe1-9291799943b9'
     # Author of this module
@@ -16,9 +16,9 @@
     # Company or vendor of this module
     CompanyName = 'One Zero One'
     # Copyright statement for this module
-    Copyright = 'This module is released under the terms in the GNU General Public License ("GPL") version 2.0.'
+    Copyright = 'Copyright (C) 2024-2026 Andy Lievertz. Licensed under the GNU General Public License, version 2 only (GPL-2.0-only).'
     # Description of the functionality provided by this module
-    Description = 'One Zero One custom functions with few (or no) dependencies that do not fit into a more specific module.'
+    Description = 'One Zero One custom functions with few (or no) dependencies that do not fit into a more specific module. Windows only: Windows PowerShell 5.1 and PowerShell 7.'
     # Minimum version of the Windows PowerShell engine required by this module
     PowerShellVersion = '5.1'
     # Name of the Windows PowerShell host required by this module
@@ -67,12 +67,12 @@
     # List of all modules packaged with this module
     # ModuleList = @()
     # List of all files packaged with this module
-    # FileList = @()
+    FileList = @('OZO.psd1','OZO.psm1','LICENSE')
     # Private data to pass to the module specified in RootModule/ModuleToProcess. This may also contain a PSData hashtable with additional module metadata used by PowerShell.
     PrivateData = @{
         PSData = @{
             # Tags applied to this module. These help with module discovery in online galleries.
-            # Tags = @()
+            Tags = @('Windows','PSEdition_Desktop','PSEdition_Core')
             # A URL to the license for this module.
             LicenseUri = 'https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/LICENSE'
             # A URL to the main website for this project.
@@ -83,8 +83,8 @@
             ReleaseNotes = 'https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/CHANGELOG.md'
         } # End of PSData hashtable
     } # End of PrivateData hashtable
-    # HelpInfo URI of this module
-    HelpInfoURI = 'https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/README.md'
+    # HelpInfo URI of this module; not set, because the module has no updatable help (Update-Help needs a container of help files, not a page)
+    # HelpInfoURI = ''
     # Default prefix for commands exported from this module. Override the default prefix using Import-Module -Prefix.
     # DefaultCommandPrefix = ''
 }

@@ -5,29 +5,101 @@ Labels: **Verified** (observed or tested, with evidence) · **Inferred**
 
 ## Environment and commands
 
-- **Existing tests (smoke script, not Pester):** from any folder,
-  `pwsh -NoProfile -File .\Tests\ozo-tests.ps1` and
-  `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\ozo-tests.ps1`.
-  It imports the module from the repo's `OZO\OZO.psd1`, prints
-  `[PASS]`/`[FAIL]` lines and exits 1 on any failure. It replaces
-  `Read-Host` and `Test-NetConnection` with functions inside the module
-  scope, so it never prompts or sends mail. **Verified** (2026-12-04,
-  Pshelly): 11 passed, 0 failed, 0 skipped, exit 0, in both pwsh 7 and
-  Windows PowerShell 5.1.26100.
-- **Static checks:** `Invoke-ScriptAnalyzer -Path . -Recurse -Severity
-  Warning,Error` (PSScriptAnalyzer 1.25.0 on the workstation; the repo has
-  no settings file). **Verified** (2026-12-04): in `OZO.psm1`, one warning,
-  PSUseShouldProcessForStateChangingFunctions on `New-OZOSecurePassword`
-  (line 200; a false positive in spirit, since it changes nothing). The other
-  9 warnings are in `Tests/ozo-tests.ps1` (Write-Host, plural nouns, the
-  `Read-Host` override).
+- **Unit tests (Pester 5.5+), from the repository root, in both editions:**
+  `pwsh -NoProfile -File .\Tests\Invoke-UnitTests.ps1` and
+  `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-UnitTests.ps1`.
+  Exit 0 only when the run passed; otherwise the number of failures (at
+  least 1). `-IncludeKnownIssues` also runs the tests tagged `KnownIssue`
+  (open findings, expected to fail; each also carries the finding ID). The
+  tests import the repo's `OZO\OZO.psd1` (never an installed copy), mock
+  everything external and never send mail (fake SmtpClient plus the
+  unresolvable `smtp.ozo-test.invalid`). **Verified** (2026-12-08,
+  Contesta's official run): 319 passed, 0 failed, 1 skipped, exit 0, on
+  pwsh 7.6.10 and 5.1.26100; on the AD lab client over PowerShell Direct
+  307 passed, 13 skipped (12 `Get-OZOUserInteractive` child-session cases
+  need a user-interactive parent), exit 0 in both editions, no hang. `Tests/ozo-tests.ps1` was retired (D3).
+- **Help edits need a test run.** `Tests/Unit/Module.Tests.ps1` reads the
+  comment-based help (description, example, documentation link, every
+  parameter documented, synopsis) and the README function list, so a
+  help-only or README change is not documentation-only in this repo.
+- **Static checks:** `Invoke-ScriptAnalyzer -Path . -Recurse -Settings
+  .\PSScriptAnalyzerSettings.psd1` (Error and Warning). **Verified**
+  (2026-12-07): no findings. Also `Test-ModuleManifest .\OZO\OZO.psd1`.
 - **Tooling on the workstation:** Pester 6.2.0 and 3.4.0 (the 5.1 inbox
   copy), PSScriptAnalyzer 1.25.0. **Verified** (2026-12-04).
+- **Live TLS tests (opt-in, a 1.9.0 release gate, D4 and D5):** never run
+  by `Invoke-UnitTests.ps1` (it runs only `Tests\Unit`). Run from the **OZO
+  AD Lab Windows 11 client** (D5), from the repository root, in both
+  editions:
+  `pwsh -NoProfile -File .\Tests\Invoke-LiveTests.ps1 -MailServer 172.16.1.4 -From ozo@ozo-test.lab -To ozotest@ozo-test.lab -SshTarget ozo-relay -MailboxPath /var/mail/ozotest`
+  and the same with
+  `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-LiveTests.ps1 ...`.
+  It prompts for the relay's SMTP AUTH account `ozosmtp` (never stored in a
+  repo); `-PlainPort` 2525, `-UntrustedPort` 2526 and `-TrustedPort` 587
+  are the defaults. Without `-SshTarget`, the log and mailbox checks skip
+  with a reason, and **the release gate needs them**. `-MailboxPath` is
+  kept for compatibility only: the relay's `count` verb reads its fixed
+  mailbox. Run without a relay (`Invoke-Pester .\Tests\Integration`), every
+  test skips. **Verified** 2026-12-08 (Contesta, from the AD lab client):
+  9/9 on 5.1 and 7, exit 0. Contesta judged on 2026-12-08 that the changes
+  since (null-credential check, help text) don't touch the live path for a
+  real credential, so no rerun was needed.
 
+## Live TLS test relay (for `Tests\Invoke-LiveTests.ps1`)
+
+Built by Linny on the OZO Linux Lab Debian 13 VM, 2026-12-08. **The lab doc
+is the source of truth:** `~/Git/Orchestrator/claude/labs/ozo-linux-lab.md`,
+"OZO test SMTP relay" (ports, files, CA, logging, tester key, build script,
+checks). What this repo's tests rely on:
+
+- **Address:** `-MailServer 172.16.1.4`. `relay.ozo-test.lab` doesn't
+  resolve on Windows (the AD lab client resolves through the DC). The 587
+  certificate's SAN has `IP:172.16.1.4` and `DNS:relay.ozo-test.lab`.
+- **Ports:** 2525 `postfix-plain` (no STARTTLS, AUTH offered in clear as
+  bait); 2526 `postfix-untrusted` (STARTTLS, self-signed, AUTH only after
+  TLS); 587 `postfix-trusted` (STARTTLS required, lab-CA certificate, AUTH
+  only after TLS).
+- **SSH: the restricted `ozo-relay-tester` key, never `agents-lab-vms`.**
+  An SSH config alias `ozo-relay` points at it; its forced command accepts
+  only three verbs, and the tests send only these:
+  - `time`: the relay's epoch, the start of each test's log window (so
+    clock skew can't hide a line);
+  - `log <epoch>`: the smtpd journal since then: full lines for
+    `postfix-plain` and `postfix-untrusted`, but only `sasl_method=` and
+    `sasl_username=` lines for `postfix-trusted` (the raw 587 debug log
+    holds the real password's base64 and never leaves the VM);
+  - `count <32 lowercase hex token>`: `grep -c` in `/var/mail/ozotest`
+    (always exit 0).
+  Anything else exits 1, and the test helper throws on any non-zero exit,
+  so a check can't pass on empty output.
+- **How "no AUTH sent" is checked:** `debug_peer_list` covers
+  172.16.1.0/24, so smtpd logs every client command
+  (`postfix-plain/smtpd[pid]: < host[ip]: EHLO ...`). For 2525 the window
+  must contain an `EHLO` line and no `< ...: AUTH` line, nor the canary user
+  name or its base64; for 2526 a `STARTTLS` line and no canary and no
+  `sasl_username=`. The 587 credential test is the positive control: its
+  window must contain `sasl_username=ozosmtp`. Don't run
+  `/root/ozo-relay-verify.sh` during a test run: its canary AUTH on 2526
+  would land in a window.
+- **Windows side:** the lab CA root only, in the AD lab client's
+  `Cert:\LocalMachine\Root` (D5). Never trust the 2526 certificate; never
+  import the CA on the workstation.
+- **Linny's departures from the original spec, accepted by the consultant:**
+  no relaying at all (`mynetworks = 127.0.0.0/8`, `smtpd_relay_restrictions
+  = reject_unauth_destination`; mail to `ozo-test.lab` is accepted
+  unauthenticated on all three ports, and `error:` transports are a second
+  wall); the CA is name-constrained to `ozo-test.lab` and
+  `172.16.1.4/32`, and its private key was shredded after signing; SASL is
+  Dovecot with a `passwd-file`, so `ozosmtp` isn't a system account.
+- **What each port proves:** 2525 with `-UseSsl` returns False with an
+  SmtpException and no AUTH; 2526 returns False (untrusted certificate),
+  with no AUTH; 587 delivers, with and without `-Credential`; a session
+  callback of `{ $true }` makes 2526 deliver without a credential (proves
+  SmtpClient honours the callback in that edition) and makes `-Credential`
+  throw before connecting.
 ## Architecture and key facts
-
 - One script module, `OZO/OZO.psm1`, with manifest `OZO/OZO.psd1`:
-  version 1.8.0, `PowerShellVersion = '5.1'`, no `RequiredModules`, an
+  version 1.9.0 on the branch (1.8.0 on the Gallery), `PowerShellVersion = '5.1'`, no `RequiredModules`, an
   explicit `FunctionsToExport` list of 10 functions matching the
   `Export-ModuleMember` call. **Verified** (read 2026-12-04).
 - `Get-OZOSecureRandomIndex` is a helper for `New-OZOSecurePassword` but is
@@ -51,7 +123,40 @@ Labels: **Verified** (observed or tested, with evidence) · **Inferred**
 
 ## Pitfalls and fixes
 
-- None recorded yet.
+- **Binding `$null` to `[ValidateNotNull()][PSCredential]` prompts for a
+  credential** (in both editions; under PowerShell Direct on 5.1 the prompt
+  never returns). Fixed in 1.9.0 (D6): `-Credential` is a plain
+  `[PSCredential]` and `$null` is rejected in the body. Shared entry:
+  `~/Git/Orchestrator/claude/knowledge/powershell-pitfalls.md`. **Verified**
+  2026-12-08.
+- **`Out-String` wraps at the host width** (99 columns under PowerShell
+  Direct): help tests use `Out-String -Width 4096`. **Verified** 2026-12-08.
+
+## Contesta's mutants (2026-12-08, at acde747; harness not kept)
+
+All killed by `Send-OZOMail.Tests.ps1` and `Module.Tests.ps1` (pwsh 7; N1,
+N3, N4, A1 and D3 also in 5.1): **N1** body null check removed; **N3**
+`[ValidateNotNull()]` restored; **N4** `[ValidateNotNullOrEmpty()]`;
+**A1** AuthenticationException catch removed; **D1** D4 refusal removed;
+**D2** refusal ignores `-AllowCustomCertificateValidation`; **D3** function
+clears the session callback; **D4** callback warning made verbose; **D5**
+callback check without `-UseSsl`; **D6** whole callback block removed;
+**C1** credential-without-`-UseSsl` check removed; **L1** Send-OZOMail
+`.LINK` broken; **T1** credential not handed to the client.
+
+## Contesta's mutants for the empty-credential check (2026-12-08, at 984bdd7 + diff)
+
+Harness in the scratchpad (not kept). Run on `Send-OZOMail.Tests.ps1`, pwsh 7
+and 5.1, identical results. **O0** pre-fix `OZO.psm1`: killed. **E1** check
+removed: killed. **E2** condition inverted: killed. **E3** reference-compare
+to `[PSCredential]::Empty`: survived, *equivalent*. **E4** `ContainsKey`
+guard dropped: killed. **E5** error ID changed: killed. **E6** check after
+the TCP probe: killed. **E7** check after the `-UseSsl` check: killed. **E8**
+Write-Error + return $false: killed. **E9** check only with `-UseSsl`:
+killed. **E10** `-eq [PSCredential]::Empty`: survived, *equivalent*.
+E3/E10 are equivalent because `[PSCredential]::new()` refuses a null or
+empty user name, so Empty is the only PSCredential with one (verified in
+both editions). Old mutants N1, C1, T1, D1, A1 rerun: all still killed.
 
 ## Hypotheses to test
 
