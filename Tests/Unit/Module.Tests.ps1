@@ -28,9 +28,9 @@ BeforeDiscovery {
         "Get-OZO64BitPowerShell", "Get-OZO8601Date", "Get-OZOHostname", "Get-OZONumberIsOdd", "Get-OZOSecureRandomIndex",
         "Get-OZOUserInteractive", "Get-OZOYesNo", "New-OZOSecurePassword", "Send-OZOMail", "Test-OZOLocalAdministrator"
     )
-    # The exported functions whose help still has the "See description." placeholder synopsis (finding C1, Commela's)
+    # The exported functions whose help once had the "See description." placeholder synopsis (finding C1, fixed in 1.9.0)
     $script:PlaceholderNames = @($script:ExportedNames | Where-Object { $_ -ne "Get-OZOSecureRandomIndex" })
-    # The exported functions the README lists today; Get-OZOSecureRandomIndex is missing (finding C2, Commela's)
+    # The exported functions the README has always listed; Get-OZOSecureRandomIndex was added in 1.9.0 and has its own test (finding C2)
     $script:ReadmeNames = @($script:ExportedNames | Where-Object { $_ -ne "Get-OZOSecureRandomIndex" })
 }
 
@@ -185,7 +185,7 @@ Describe "Comment-based help" {
     It "Get-OZOSecureRandomIndex has a real synopsis" -Tag "S4" {
         (Get-Help -Name "Get-OZOSecureRandomIndex").Synopsis | Should -Match "random"
     }
-    It "<_> has a real synopsis, not the 'See description.' placeholder" -ForEach $script:PlaceholderNames -Tag "KnownIssue", "C1" {
+    It "<_> has a real synopsis, not the 'See description.' placeholder" -ForEach $script:PlaceholderNames -Tag "C1" {
         $Help = Get-Help -Name $_ -Full
         $Help.Synopsis | Should -Not -BeNullOrEmpty
         $Help.Synopsis | Should -Not -Match "See description"
@@ -199,7 +199,7 @@ Describe "Documentation" {
     It "lists <_> in the README" -ForEach $script:ReadmeNames {
         (Get-Content -LiteralPath (Join-Path -Path $script:RepositoryRoot -ChildPath "README.md") -Raw) | Should -Match ([Regex]::Escape("[" + $_ + "](Documentation/" + $_ + ".md)"))
     }
-    It "lists Get-OZOSecureRandomIndex in the README" -Tag "KnownIssue", "C2" {
+    It "lists Get-OZOSecureRandomIndex in the README" -Tag "C2" {
         (Get-Content -LiteralPath (Join-Path -Path $script:RepositoryRoot -ChildPath "README.md") -Raw) | Should -Match ([Regex]::Escape("[Get-OZOSecureRandomIndex](Documentation/Get-OZOSecureRandomIndex.md)"))
     }
 }

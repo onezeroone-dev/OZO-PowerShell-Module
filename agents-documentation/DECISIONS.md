@@ -14,7 +14,7 @@ supersedes the old one, and note that in the old entry.
 
 ## D2: Get-OZOUserInteractive returns False under -NonInteractive (1.8.1, 2026-12-05; approved by the human 2026-12-07)
 
-- **Decision (approved by the human 2026-12-07: change the default, treated as a bug fix because the docs already promised False):** besides `[Environment]::UserInteractive`, check the host's own parameters (`GetCommandLineArgs()`, stopping at `-File`, `-Command`, `-EncodedCommand`, `-CommandWithArgs` or a script path) for `-NonInteractive` or an abbreviation of at least `-non`. On branch `fix-get-ozouserinteractive-noninteractive`, version 1.8.1.
+- **Decision (approved by the human 2026-12-07: change the default, treated as a bug fix because the docs already promised False):** besides `[Environment]::UserInteractive`, check the host's own parameters (`GetCommandLineArgs()`, stopping at `-File`, `-Command`, `-EncodedCommand`, `-CommandWithArgs` or a script path) for `-NonInteractive` or an abbreviation of at least `-noni` (corrected 2026-12-07: pwsh rejects `-non` as ambiguous). On branch `fix-get-ozouserinteractive-noninteractive`, version 1.8.1.
 - **Alternatives:** an opt-in switch that keeps the old default, which is what the project handoff rule asks for.
 - **Why:** The human asked for the fix to be made directly, rather than as an issue. The documentation already promised False for a non-user-interactive session, and in a `-NonInteractive` session prompts crash anyway. The compatibility risk: a script that uses the function as a gate and is launched with `-NonInteractive` will now stop, where before it carried on. The consultant judged that correct, but it's the human's call before merging.
 - **Revisit if:** the human prefers the opt-in form.
@@ -24,3 +24,9 @@ supersedes the old one, and note that in the old entry.
 - **Decision (the human):** fix everything in [REVIEW-2026-12-07.md](REVIEW-2026-12-07.md) M1 to M3 and S1 to S8, plus `[OutputType()]` on every function, and add opt-in features: `Send-OZOMail -Port`, `-UseSsl`, `-Credential` (and `-BodyAsHtml`), and `New-OZOSecurePassword -RequireEachClass` and `-AsSecureString`. Release as **1.9.0**, which includes the D2 fix (so there is no separate 1.8.1). Retire `Tests/ozo-tests.ps1`: the Pester suite covers it.
 - **Not done:** `[CmdletBinding()]` on the four bare functions (breaks OZO-Publish-PowerShell's `Test-OZOLocalAdministrator -eq $true` calls).
 - **Why:** one signing round for all of it; every change is backwards compatible or opt-in. PaulBlart reviews the credential and TLS handling before publishing.
+
+## D4: Send-OZOMail refuses credentials when certificate checking is overridden; live TLS test before release (2026-12-07)
+
+- **Decision (the human, from PaulBlart's M1 in [SECURITY-REVIEW-2026-12-07.md](SECURITY-REVIEW-2026-12-07.md)):** when `-UseSsl` is used and `[System.Net.ServicePointManager]::ServerCertificateValidationCallback` is set, `Send-OZOMail` refuses to send with `-Credential` unless the caller adds a new explicit switch (such as `-AllowCustomCertificateValidation`); without `-Credential` it warns and sends. Don't null the callback (process-wide).
+- **Also decided:** 1.9.0 waits for a live test of the TLS path (STARTTLS stripped, untrusted certificate, trusted certificate) against a real Postfix (PaulBlart's L2).
+- **Why:** a session-wide "accept any certificate" override, common in admin scripts, would otherwise expose SMTP credentials to an on-path attacker; unit fakes can't prove the real SmtpClient fails closed.

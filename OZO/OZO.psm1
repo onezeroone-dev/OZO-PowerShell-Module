@@ -8,57 +8,70 @@
 # Report uninitialised variables, missing properties and other mistakes in this module's own code
 Set-StrictMode -Version Latest
 
+# FUNCTIONS
+# Get-OZO64BitPowerShell function
 Function Get-OZO64BitPowerShell {
     <#
         .SYNOPSIS
-        See description.
+        Tests whether the PowerShell process is 64-bit.
         .DESCRIPTION
-        Returns True if the PowerShell environment is 64-bit and otherwise False.
+        The Get-OZO64BitPowerShell function returns True if the current PowerShell process is 64-bit and False if it is 32-bit.
         .EXAMPLE
         Get-OZO64BitPowerShell
-        True
+        This command returns True in a 64-bit PowerShell process, such as the default PowerShell on 64-bit Windows.
+        .INPUTS
+        None. You can't pipe objects to this function.
         .OUTPUTS
-        System.Boolean
+        System.Boolean. The function returns True if the process is 64-bit and otherwise False.
         .LINK
         https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Get-OZO64BitPowerShell.md
+        .NOTES
+        This function doesn't support the common parameters, and it ignores any arguments, as earlier versions did.
     #>
+
     # Parameters; none, and no CmdletBinding, so stray arguments are ignored as they always have been
     [OutputType([Boolean])] Param()
-    # Return
+    # Return whether the process is 64-bit
     return [System.Environment]::Is64BitProcess
 }
 
+# Get-OZO8601Date function
 Function Get-OZO8601Date {
     <#
         .SYNOPSIS
-        See description.
+        Gets the current local date, and optionally the time, as an ISO 8601-style string.
         .DESCRIPTION
-        Returns the current local date, optionally including local time. Time values do not include a time-zone offset. The result uses the Gregorian calendar and these exact separators whatever the current culture.
+        The Get-OZO8601Date function returns the current local date as a sortable string, such as 20250215, and optionally adds hyphens, the local time, or both. Time values don't include a time-zone offset. The result always uses the Gregorian calendar and the separators shown in the examples, whatever the current culture.
         .PARAMETER Pretty
-        Include punctuation and spacing for a more human-readable date string.
+        Indicates that the function adds hyphens to the date and, with the Time parameter, a space and colons to the time, for a more readable string.
         .PARAMETER Time
-        Include the time.
+        Indicates that the function adds the local time, in 24-hour form, to the date.
         .EXAMPLE
         Get-OZO8601Date
-        20250215
+        This command returns the date in the form yyyyMMdd, such as 20250215.
         .EXAMPLE
         Get-OZO8601Date -Pretty
-        2025-02-15
+        This command returns the date in the form yyyy-MM-dd, such as 2025-02-15.
         .EXAMPLE
         Get-OZO8601Date -Time
-        20250215171532
+        This command returns the date and time in the form yyyyMMddHHmmss, such as 20250215171532.
         .EXAMPLE
         Get-OZO8601Date -Pretty -Time
-        2025-02-15 17:15:32
+        This command returns the date and time in the form yyyy-MM-dd HH:mm:ss, such as 2025-02-15 17:15:32.
+        .INPUTS
+        None. You can't pipe objects to this function.
         .OUTPUTS
-        System.String
+        System.String. The function returns the date, or the date and time, as a string.
         .LINK
         https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Get-OZO8601Date.md
+        .NOTES
+        With Pretty and Time, the date and time are separated by a space rather than the letter T of strict ISO 8601.
     #>
+
     # Parameters
     [CmdLetBinding()] [OutputType([String])] Param(
-        [Parameter(Mandatory=$false,HelpMessage="Include punctuation and spacing")][Switch]$Pretty,
-        [Parameter(Mandatory=$false,HelpMessage="Include the time")][Switch]$Time
+        [Parameter(Mandatory=$false,HelpMessage="Indicates that the function adds hyphens to the date and, with the Time parameter, a space and colons to the time, for a more readable string.")][Switch]$Pretty,
+        [Parameter(Mandatory=$false,HelpMessage="Indicates that the function adds the local time, in 24-hour form, to the date.")][Switch]$Time
     )
     # Get the datetime object for the current date and time
     [DateTime]$dateTime = (Get-Date)
@@ -66,102 +79,122 @@ Function Get-OZO8601Date {
     [System.Globalization.CultureInfo]$Invariant = [System.Globalization.CultureInfo]::InvariantCulture
     # Determine if Pretty and Time were specified
     If ($Pretty -eq $true -And $Time -eq $true) {
-        # Pretty and Time were specified
+        # Pretty and Time were specified; return the readable date and time
         return $dateTime.ToString("yyyy-MM-dd HH:mm:ss",$Invariant)
-    # Determine if only Pretty was specified
+    # ElseIf determine if only Pretty was specified
     } ElseIf ($Pretty -eq $true -And $Time -eq $false) {
-        # Only Pretty was specified
+        # Only Pretty was specified; return the readable date
         return $dateTime.ToString("yyyy-MM-dd",$Invariant)
-    # Determine if only Time was specified
+    # ElseIf determine if only Time was specified
     } ElseIf ($Pretty -eq $false -And $Time -eq $true) {
-        # Only Time was specified
+        # Only Time was specified; return the compact date and time
         return $dateTime.ToString("yyyyMMddHHmmss",$Invariant)
-    # Determine if neither Pretty nor Time were specified
     } Else {
-        # Neither Pretty or Time were specified
+        # Neither Pretty nor Time was specified; return the compact date
         return $dateTime.ToString("yyyyMMdd",$Invariant)
     }
 }
 
+# Get-OZOHostname function
 Function Get-OZOHostname {
     <#
         .SYNOPSIS
-        See description.
+        Gets the host name from a fully qualified domain name, or the local computer name.
         .DESCRIPTION
-        Returns the hostname for a given fully qualified domain name ("FQDN"). If executed without parameters, it returns the hostname of the running system.
+        The Get-OZOHostname function returns the host name part of a fully qualified domain name (FQDN): the text before the first dot. If you omit the FQDN, or it is empty, the function returns the local computer's NetBIOS name, from the COMPUTERNAME environment variable.
         .PARAMETER FQDN
-        The fully qualified domain name.
+        Specifies the fully qualified domain name (FQDN) to take the host name from. If you omit it, the function returns the local computer name.
         .EXAMPLE
         Get-OZOHostname -FQDN "example.contoso.com"
-        example
+        This command returns example.
         .EXAMPLE
         Get-OZOHostname
-        DESKTOP-OZO80202
+        This command returns the local computer's NetBIOS name, such as DESKTOP-OZO80202.
+        .EXAMPLE
+        "web1.contoso.com","web2.contoso.com" | Get-OZOHostname
+        This command returns web1 and web2.
+        .INPUTS
+        System.String. You can pipe a fully qualified domain name to this function.
         .OUTPUTS
-        System.String
+        System.String. The function returns one host name for each FQDN.
         .LINK
         https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Get-OZOHostname.md
+        .NOTES
+        The function doesn't check that the FQDN is valid or look it up in DNS; an IP address such as 10.1.2.3 returns 10.
     #>
+
     # Parameters
     [CmdLetBinding()] [OutputType([String])] Param (
-        [Parameter(Mandatory=$false,HelpMessage="The fully qualified domain name",ValueFromPipeline=$true)][String]$FQDN
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the fully qualified domain name (FQDN) to take the host name from. If you omit it, the function returns the local computer name.",ValueFromPipeline=$true)][String]$FQDN
     )
     # Process each FQDN supplied through the pipeline
     Process {
         # Determine if FQDN is null or empty
         If ([String]::IsNullOrEmpty($FQDN)) {
-            # FQDN is null or empty; return the local hostname
+            # FQDN is null or empty; return the local NetBIOS computer name
             $Env:COMPUTERNAME
         } Else {
-            # FQDN is not null or empty; parse and return the hostname
+            # FQDN is not null or empty; return the text before the first dot
             ($FQDN -Split "\.",2)[0]
         }
     }
 }
 
+# Get-OZONumberIsOdd function
 Function Get-OZONumberIsOdd {
     <#
         .SYNOPSIS
-        See description.
+        Tests whether a number is odd.
         .DESCRIPTION
-        Returns True if the number is odd and otherwise False.
+        The Get-OZONumberIsOdd function returns True if a number is odd and False if it is even. It accepts numbers from the pipeline and returns one result for each.
         .PARAMETER Number
-        The number to evaluate. Accepts pipeline input.
+        Specifies the number to test. A number that isn't whole is rounded to the nearest integer first.
         .EXAMPLE
         Get-OZONumberIsOdd -Number 5
-        True
+        This command returns True.
         .EXAMPLE
         Get-OZONumberIsOdd -Number 4
-        False
+        This command returns False.
+        .EXAMPLE
+        1,2,3 | Get-OZONumberIsOdd
+        This command returns True, False and True.
+        .INPUTS
+        System.Int32. You can pipe numbers to this function.
         .OUTPUTS
-        System.Boolean
+        System.Boolean. The function returns True for each odd number and False for each even number.
         .LINK
         https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Get-OZONumberIsOdd.md
+        .NOTES
+        The number is converted to a 32-bit integer, and a value halfway between two integers is rounded to the even one: 3.5 becomes 4 and 2.5 becomes 2, so both return False. Negative odd numbers return True.
     #>
+
     # Parameters
     [CmdLetBinding()] [OutputType([Boolean])] Param (
-        [Parameter(Mandatory=$true,HelpMessage="The number to evaluate",ValueFromPipeline=$true)][Int32]$Number
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the number to test. A number that isn't whole is rounded to the nearest integer first.",ValueFromPipeline=$true)][Int32]$Number
     )
-    # Return whether each pipeline number is odd
+    # Process each number supplied through the pipeline
     Process {
+        # Return True if the remainder after dividing by 2 is not zero
         [Boolean]($Number%2)
     }
 }
 
-# Private helper (not exported): returns True if the host's own command-line arguments include -NonInteractive
+# Test-OZOHostNonInteractive function; private helper, not exported, that returns True if the host's own arguments include -NonInteractive
 Function Test-OZOHostNonInteractive {
+    # Parameters
     [CmdLetBinding()] [OutputType([Boolean])] Param (
         [Parameter(Mandatory=$true)][AllowEmptyCollection()][AllowEmptyString()][String[]]$ArgumentList
     )
     # Host parameters, from "pwsh -?" (about_Pwsh) and "powershell.exe -?" (about_PowerShell_exe): each name maps to its shortest accepted abbreviation, because both hosts accept any prefix of a name that is at least that long; the alias lists hold the short names that are not prefixes
-    # Parameters that start a script or command; everything after them belongs to the script or command
+    # Set the parameters that start a script or command; everything after them belongs to the script or command
     [Hashtable]$StopParameters = @{ "file" = "f"; "command" = "c"; "encodedcommand" = "e"; "commandwithargs" = "commandwithargs" }
     [String[]]$StopAliases = @("ec","cwa")
-    # Parameters that take a value in the next argument, which must not be mistaken for a script path; -Version takes a value in Windows PowerShell and is a switch that exits at once in PowerShell 7
+    # Set the parameters that take a value in the next argument, which must not be mistaken for a script path; -Version takes a value in Windows PowerShell and is a switch that exits at once in PowerShell 7
     [Hashtable]$ValueParameters = @{ "configurationfile" = "configurationfile"; "configurationname" = "config"; "custompipename" = "custompipename"; "encodedarguments" = "encodeda"; "executionpolicy" = "ex"; "inputformat" = "inp"; "outputformat" = "o"; "psconsolefile" = "psconsolefile"; "settingsfile" = "settings"; "version" = "v"; "windowstyle" = "w"; "workingdirectory" = "wo" }
     [String[]]$ValueAliases = @("ea","ep","if","of","wd")
-    # Iterate through the arguments
+    # Iterate over the arguments; stop at the first one that starts a script or command
     For ([Int32]$Index = 0; $Index -lt $ArgumentList.Count; $Index++) {
+        # Get the current argument
         [String]$Argument = $ArgumentList[$Index]
         # Determine if the argument is not a host parameter (a script path passed without -File); everything after it belongs to the script
         If ($Argument -notmatch '^(-|/)') {
@@ -182,7 +215,7 @@ Function Test-OZOHostNonInteractive {
         }
         # Determine if the parameter is -NonInteractive or an abbreviation of it (at least "-noni", the shortest that both hosts accept)
         If ($Name.Length -ge 4 -And "noninteractive".StartsWith($Name)) {
-            # PowerShell was started with -NonInteractive; return
+            # Parameter is -NonInteractive; return
             return $true
         }
         # Determine if the parameter takes a value
@@ -197,24 +230,33 @@ Function Test-OZOHostNonInteractive {
             break
         }
     }
-    # Return
+    # Return; no host parameter was -NonInteractive
     return $false
 }
 
+# Get-OZOUserInteractive function
 Function Get-OZOUserInteractive {
     <#
         .SYNOPSIS
-        See description.
+        Tests whether the PowerShell session is user-interactive.
         .DESCRIPTION
-        Returns True if the PowerShell session is user-interactive and otherwise False. A session is not user-interactive when the process is not interactive, or when PowerShell was started with -NonInteractive (in which case prompts such as Read-Host fail). Only the host's own parameters count: -NonInteractive after -File or -Command belongs to the script or command and is ignored.
+        The Get-OZOUserInteractive function returns True if the PowerShell session can prompt the user and otherwise False. A session isn't user-interactive when the process isn't interactive, such as a service or a scheduled task that runs whether or not a user is logged on, or when PowerShell was started with the NonInteractive parameter, where prompts such as Read-Host fail. Only the host's own parameters count: -NonInteractive after -File, -Command or a script path belongs to the script or command and is ignored.
         .EXAMPLE
         Get-OZOUserInteractive
-        True
+        This command returns True in a PowerShell console window.
+        .EXAMPLE
+        If (Get-OZOUserInteractive) { $Answer = Get-OZOYesNo } Else { $Answer = "n" }
+        This command prompts for an answer only when the session can prompt, and otherwise uses n.
+        .INPUTS
+        None. You can't pipe objects to this function.
         .OUTPUTS
-        System.Boolean
+        System.Boolean. The function returns True if the session is user-interactive and otherwise False.
         .LINK
         https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Get-OZOUserInteractive.md
+        .NOTES
+        The function recognises -NonInteractive and any abbreviation of it down to -noni, including after host parameters that take a value, such as -ExecutionPolicy Bypass. Before version 1.9.0, it returned True in a session started with -NonInteractive. This function doesn't support the common parameters, and it ignores any arguments, as earlier versions did.
     #>
+
     # Parameters; none, and no CmdletBinding, so stray arguments are ignored as they always have been
     [OutputType([Boolean])] Param()
     # Determine if the process is not user-interactive (e.g., a service or a task that runs whether or not a user is logged on)
@@ -227,31 +269,40 @@ Function Get-OZOUserInteractive {
         # Host was started with -NonInteractive; return
         return $false
     }
-    # Return
+    # Return; the session is user-interactive
     return $true
 }
 
+# Get-OZOYesNo function
 Function Get-OZOYesNo {
     <#
         .SYNOPSIS
-        See description.
+        Prompts the user for a yes or no answer.
         .DESCRIPTION
-        Prompts the user for a Yes or No response, ignores empty input, and returns the lowercase first letter. Throws a terminating error when there is no more input (standard input is redirected and has ended) and when the session cannot prompt (PowerShell was started with -NonInteractive).
+        The Get-OZOYesNo function shows the prompt (Y/N) and waits for an answer. It ignores empty or whitespace-only input and any answer that doesn't start with y or n, and asks again. It returns the first letter of the answer in lower case, so Yes returns y.
         .EXAMPLE
         Get-OZOYesNo
-        (Y/N): y
-        y
+        This command shows the prompt (Y/N): and returns y when the user types y or Yes.
+        .EXAMPLE
+        If ((Get-OZOYesNo) -eq "y") { Write-Output "Continuing." }
+        This command continues only when the user answers yes.
+        .INPUTS
+        None. You can't pipe objects to this function.
         .OUTPUTS
-        System.String
+        System.String. The function returns y or n.
         .LINK
         https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Get-OZOYesNo.md
+        .NOTES
+        Any answer whose first non-whitespace letter is y or n counts, so yellow returns y. When standard input is redirected and ends before a valid answer, the function throws a System.IO.EndOfStreamException; before version 1.9.0 it asked again forever. In a session started with -NonInteractive, it throws the error that Read-Host throws; use Get-OZOUserInteractive to check first. This function doesn't support the common parameters, and it ignores any arguments, as earlier versions did.
     #>
+
     # Parameters; none, and no CmdletBinding, so stray arguments are ignored as they always have been
     [OutputType([String])] Param()
-    # Variables
+    # Control variable
     [String] $Response = $null
-    # Loop until a valid response is received
+    # Prompt until the response is y or n
     Do {
+        # Prompt for a response
         $InputResponse = Read-Host "(Y/N)"
         # Determine if there is no more input; Read-Host returns null at the end of redirected input, and an empty string for an empty line
         If ($null -eq $InputResponse) {
@@ -263,7 +314,7 @@ Function Get-OZOYesNo {
             # Response is empty; ignore it
             $Response = ""
         } Else {
-            # Normalize the first non-whitespace character
+            # Response is not empty; keep its first non-whitespace character in lower case
             $Response = $InputResponse.Trim().Substring(0,1).ToLowerInvariant()
         }
     } Until ($Response -eq "y" -Or $Response -eq "n")
@@ -271,36 +322,42 @@ Function Get-OZOYesNo {
     return $Response
 }
 
+# Get-OZOSecureRandomIndex function
 Function Get-OZOSecureRandomIndex {
     <#
         .SYNOPSIS
-        Returns a cryptographically secure random integer from zero up to, but not including, an upper bound.
+        Gets a cryptographically secure random integer from zero up to, but not including, an upper bound.
         .DESCRIPTION
-        Returns an unbiased, cryptographically secure random integer from zero up to, but not including, the specified upper bound. It reads 32-bit values from the supplied generator and rejects any value at or above the largest multiple of the upper bound, so every result is equally likely (no modulo bias). New-OZOSecurePassword uses it.
+        The Get-OZOSecureRandomIndex function returns an unbiased, cryptographically secure random integer from zero up to, but not including, the upper bound you specify. It reads 32-bit values from the generator you supply and discards any value at or above the largest multiple of the upper bound, so every result is equally likely (there is no modulo bias). New-OZOSecurePassword uses it to pick each character.
         .PARAMETER UpperBound
-        The exclusive upper bound for the returned index. Must be between 1 and 32767.
+        Specifies the exclusive upper bound for the returned integer, from 1 to 32767.
         .PARAMETER Generator
-        A System.Security.Cryptography.RandomNumberGenerator instance used to obtain random bytes. The caller is responsible for disposing of it.
+        Specifies the System.Security.Cryptography.RandomNumberGenerator object that supplies the random bytes. The caller creates it and disposes of it.
         .EXAMPLE
         $Generator = [System.Security.Cryptography.RandomNumberGenerator]::Create(); Get-OZOSecureRandomIndex -UpperBound 10 -Generator $Generator; $Generator.Dispose()
-        4
+        This command creates a generator, returns a random integer from 0 to 9, such as 4, and then disposes of the generator.
+        .INPUTS
+        None. You can't pipe objects to this function.
         .OUTPUTS
-        System.Int32
+        System.Int32. The function returns an integer from zero to one less than UpperBound.
         .LINK
         https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Get-OZOSecureRandomIndex.md
     #>
+
+    # Parameters
     [CmdLetBinding()] [OutputType([Int32])] Param(
-        [Parameter(Mandatory=$true)][ValidateRange(1,32767)][Int32]$UpperBound,
-        [Parameter(Mandatory=$true)][System.Security.Cryptography.RandomNumberGenerator]$Generator
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the exclusive upper bound for the returned integer, from 1 to 32767.")][ValidateRange(1,32767)][Int32]$UpperBound,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the System.Security.Cryptography.RandomNumberGenerator object that supplies the random bytes. The caller creates it and disposes of it.")][System.Security.Cryptography.RandomNumberGenerator]$Generator
     )
     # Allocate bytes for an unsigned 32-bit random value
     [Byte[]]$Bytes = New-Object Byte[] 4
-    # Find the largest divisible range to avoid modulo bias
+    # Find the largest multiple of the upper bound within the 32-bit range, to avoid modulo bias
     [UInt64]$Range = 4294967296
     [UInt64]$Bound = $UpperBound
     [UInt64]$Limit = $Range - ($Range % $Bound)
-    # Reject values outside the divisible range
+    # Draw values until one falls below that limit
     Do {
+        # Read four random bytes as an unsigned 32-bit value
         $Generator.GetBytes($Bytes)
         [UInt64]$Value = [BitConverter]::ToUInt32($Bytes,0)
     } While ($Value -ge $Limit)
@@ -308,40 +365,50 @@ Function Get-OZOSecureRandomIndex {
     return [Int32]($Value % $Bound)
 }
 
+# New-OZOSecurePassword function
 Function New-OZOSecurePassword {
     <#
         .SYNOPSIS
-        See description.
+        Generates a random password.
         .DESCRIPTION
-        Returns a randomly generated password, as a plain-text string by default or as a read-only SecureString with -AsSecureString. Characters are drawn with a cryptographically secure random-number generator.
+        The New-OZOSecurePassword function returns a randomly generated password with the length and number of special characters you specify. By default, it returns the password as a plain-text string; with AsSecureString, it returns a read-only SecureString instead. Characters are drawn with a cryptographically secure random-number generator: letters and digits from A-Z, a-z and 0-9, and special characters from !@#$%^&*()-_=+[]{};:,.?/ in random positions.
         .PARAMETER CharacterCount
-        The total number of characters in the string. Defaults to 16. Must be between 2 and 32767.
+        Specifies the number of characters in the password, from 2 to 32767. The default is 16.
         .PARAMETER SpecialsCount
-        The number of special characters. Defaults to 2 and must be between 0 and CharacterCount.
+        Specifies the number of special characters in the password, from 0 to CharacterCount. The default is 2.
         .PARAMETER RequireEachClass
-        Guarantees at least one uppercase letter, one lowercase letter and one digit, which with any special characters meets the Active Directory complexity rule. Passwords that lack a class are discarded and generated again, so every acceptable password stays equally likely. Requires at least three non-special characters (CharacterCount minus SpecialsCount).
+        Indicates that the password contains at least one uppercase letter, one lowercase letter and one digit. It needs at least three characters that aren't special characters.
         .PARAMETER AsSecureString
-        Returns the password as a read-only System.Security.SecureString instead of a plain-text string.
+        Indicates that the function returns the password as a read-only SecureString instead of plain text.
         .EXAMPLE
         (New-OZOSecurePassword).Length
-        16
+        This command generates a password with the default settings and returns its length, 16.
         .EXAMPLE
         (New-OZOSecurePassword -CharacterCount 64 -SpecialsCount 16).Length
-        64
+        This command generates a 64-character password with 16 special characters and returns its length, 64.
         .EXAMPLE
         New-OZOSecurePassword -CharacterCount 20 -RequireEachClass -AsSecureString
-        System.Security.SecureString
+        This command generates a 20-character password with at least one uppercase letter, one lowercase letter and one digit, and returns it as a SecureString.
+        .INPUTS
+        None. You can't pipe objects to this function.
         .OUTPUTS
-        System.String, or System.Security.SecureString with -AsSecureString.
+        System.String. By default, the function returns the password as plain text.
+        .OUTPUTS
+        System.Security.SecureString. With AsSecureString, the function returns a read-only SecureString.
         .LINK
         https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/New-OZOSecurePassword.md
+        .NOTES
+        Without RequireEachClass, a password can lack a character class: about 6 percent of 16-character passwords with no special characters have no digit. With RequireEachClass, a password that lacks a class is discarded and generated again, so every acceptable password stays equally likely; the password then meets the Active Directory complexity rule. If SpecialsCount is greater than CharacterCount, or RequireEachClass leaves fewer than three other characters, the function throws a System.ArgumentOutOfRangeException.
     #>
+
+    # Suppress the ShouldProcess warning; the function returns a new password and changes no system state
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute("PSUseShouldProcessForStateChangingFunctions", "", Justification = "Returns a new password; changes no system state.")]
+    # Parameters
     [CmdLetBinding()] [OutputType([String],[System.Security.SecureString])] Param(
-        [Parameter(Mandatory=$false,HelpMessage="The number of characters in the password")][ValidateRange(2,32767)][Int16]$CharacterCount = 16,
-        [Parameter(Mandatory=$false,HelpMessage="The number of special characters")][ValidateRange(0,32767)][Int16]$SpecialsCount = 2,
-        [Parameter(Mandatory=$false,HelpMessage="Guarantee an uppercase letter, a lowercase letter and a digit")][Switch]$RequireEachClass,
-        [Parameter(Mandatory=$false,HelpMessage="Return a SecureString instead of plain text")][Switch]$AsSecureString
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the number of characters in the password, from 2 to 32767. The default is 16.")][ValidateRange(2,32767)][Int16]$CharacterCount = 16,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the number of special characters in the password, from 0 to CharacterCount. The default is 2.")][ValidateRange(0,32767)][Int16]$SpecialsCount = 2,
+        [Parameter(Mandatory=$false,HelpMessage="Indicates that the password contains at least one uppercase letter, one lowercase letter and one digit. It needs at least three characters that aren't special characters.")][Switch]$RequireEachClass,
+        [Parameter(Mandatory=$false,HelpMessage="Indicates that the function returns the password as a read-only SecureString instead of plain text.")][Switch]$AsSecureString
     )
     # Determine if the requested special-character count exceeds the password length
     If ($SpecialsCount -gt $CharacterCount) {
@@ -359,29 +426,32 @@ Function New-OZOSecurePassword {
     # Allocate the password buffer and calculate the alphanumeric portion
     [Char[]]$PasswordCharacters = New-Object Char[] $CharacterCount
     [Int32]$AlphanumericCount = $CharacterCount - $SpecialsCount
-    # Without -RequireEachClass one attempt always suffices; with it, a password missing a class is rare, and 1000 failures in a row means the generator is broken
+    # Count attempts; without -RequireEachClass one attempt always suffices, and with it 1000 failures in a row means the generator is broken
     [Int32]$Attempts = 0
     # Create a cryptographically secure random-number generator
     $Generator = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    # Try to generate the password, always clearing the buffer and disposing of the generator afterwards
     Try {
+        # Generate passwords until one has every required character class
         Do {
+            # Count this attempt
             $Attempts++
             # Determine if too many attempts have failed
             If ($Attempts -gt 1000) {
                 # Generator is not producing every class; stop
                 throw [System.InvalidOperationException]::new("New-OZOSecurePassword could not generate a password with every character class in 1000 attempts.")
             }
-            # Fill the buffer with the requested number of alphanumeric characters
+            # Iterate over the alphanumeric positions; fill each with a random letter or digit
             For ($Index = 0; $Index -lt $AlphanumericCount; $Index++) {
                 $RandomIndex = Get-OZOSecureRandomIndex -UpperBound $AlphanumericCharacters.Length -Generator $Generator
                 $PasswordCharacters[$Index] = $AlphanumericCharacters[$RandomIndex]
             }
-            # Fill the remaining positions with special characters
+            # Iterate over the remaining positions; fill each with a random special character
             For ($Index = $AlphanumericCount; $Index -lt $CharacterCount; $Index++) {
                 $RandomIndex = Get-OZOSecureRandomIndex -UpperBound $SpecialCharacters.Length -Generator $Generator
                 $PasswordCharacters[$Index] = $SpecialCharacters[$RandomIndex]
             }
-            # Shuffle all characters so special characters are not grouped at the end
+            # Iterate over the positions from the end; swap each with a random position at or before it (a Fisher-Yates shuffle), so special characters are not grouped at the end
             For ($Index = $CharacterCount - 1; $Index -gt 0; $Index--) {
                 $RandomIndex = Get-OZOSecureRandomIndex -UpperBound ($Index + 1) -Generator $Generator
                 $Character = $PasswordCharacters[$Index]
@@ -393,11 +463,14 @@ Function New-OZOSecurePassword {
         If ($AsSecureString -eq $true) {
             # SecureString requested; build it character by character, so no plain-text string is created
             $SecurePassword = New-Object System.Security.SecureString
+            # Iterate over the password characters; append each to the SecureString
             ForEach ($Character in $PasswordCharacters) { $SecurePassword.AppendChar($Character) }
+            # Make the SecureString read-only
             $SecurePassword.MakeReadOnly()
+            # Success; return the SecureString
             return $SecurePassword
         }
-        # Return the generated password as plain text
+        # Success; return the generated password as plain text
         return (-join $PasswordCharacters)
     } Finally {
         # Overwrite the character buffer and dispose of the random-number generator
@@ -406,8 +479,9 @@ Function New-OZOSecurePassword {
     }
 }
 
-# Private helper (not exported): returns True if a TCP connection to the computer and port succeeds within the timeout
+# Test-OZOTcpPort function; private helper, not exported, that returns True if a TCP connection to the computer and port succeeds within the timeout
 Function Test-OZOTcpPort {
+    # Parameters
     [CmdLetBinding()] [OutputType([Boolean])] Param (
         [Parameter(Mandatory=$true)][String]$ComputerName,
         [Parameter(Mandatory=$true)][ValidateRange(1,65535)][Int32]$Port,
@@ -415,6 +489,7 @@ Function Test-OZOTcpPort {
     )
     # Create a TCP client
     $Client = New-Object System.Net.Sockets.TcpClient
+    # Try to connect within the timeout
     Try {
         # Start connecting, and wait up to the timeout; Wait throws when the connection fails
         $Task = $Client.ConnectAsync($ComputerName,$Port)
@@ -423,11 +498,11 @@ Function Test-OZOTcpPort {
             # Connection finished; return whether it succeeded
             return $Client.Connected
         }
-        # Connection timed out
+        # Connection timed out; log it and return
         Write-Verbose -Message "Connecting to '$ComputerName' on port $Port timed out after $TimeoutMilliseconds ms."
         return $false
     } Catch [System.AggregateException],[System.Net.Sockets.SocketException],[System.ArgumentException] {
-        # Connection failed, the name did not resolve, or the name was not valid
+        # Failure; the connection failed, the name did not resolve, or the name was not valid, so log it and return
         Write-Verbose -Message "Connecting to '$ComputerName' on port $Port failed: $($_.Exception.Message)"
         return $false
     } Finally {
@@ -436,60 +511,69 @@ Function Test-OZOTcpPort {
     }
 }
 
+# Send-OZOMail function
 Function Send-OZOMail {
     <#
         .SYNOPSIS
-        See description.
+        Sends an email message through an SMTP server.
         .DESCRIPTION
-        Sends an email message through an SMTP relay. By default the relay is anonymous and unencrypted, on port 25. Returns True on success. Returns False and writes an error if the server is unreachable, an attachment path is missing, or SMTP sending fails. Invalid addresses and other setup errors are reported as terminating errors.
+        The Send-OZOMail function sends an email message through an SMTP relay server and returns True on success. By default, it connects on port 25 without encryption or authentication, so the message and its addresses cross the network unencrypted. Encryption and authentication are opt-in: UseSsl encrypts the connection with STARTTLS, and Credential authenticates to the server, but only over an encrypted connection.
 
-        Encryption and authentication are opt-in. -UseSsl uses STARTTLS: the connection starts unencrypted and is upgraded before any message or credential is sent; if the server doesn't offer STARTTLS, or its certificate isn't trusted, nothing is sent and the function returns False. Implicit TLS (SMTPS, usually port 465) is not supported, because System.Net.Mail.SmtpClient cannot use it; use port 587 or 25 with -UseSsl instead. -Credential requires -UseSsl, so a password is never sent unencrypted. The credential is never written to any output stream.
+        If the server can't be reached within about 5 seconds, an attachment file is missing, or the server refuses or fails the message, the function writes an error and returns False. Invalid addresses and other setup errors are terminating errors.
         .PARAMETER To
-        A comma-separated list of message recipients. You must supply at least one recipient. You may supply a simple email address e.g., "noreply@onezeroone.dev" or you can use the "One Zero One Noreply <noreply@onezeroone.dev>" syntax for "prettier" headers.
+        Specifies the recipients, as an array of email addresses or a comma-separated string. Each address can be plain, such as noreply@onezeroone.dev, or include a display name, such as One Zero One Noreply <noreply@onezeroone.dev>.
         .PARAMETER Cc
-        A comma-separated list of additional recipients. Addresses may be formatted as described in the "To" parameter.
+        Specifies additional recipients, in the same forms as To.
         .PARAMETER Bcc
-        A comma-separated list of additional [hidden] recipients. Addresses may be formatted as described in the "To" parameter.
+        Specifies hidden recipients, in the same forms as To. Other recipients don't see these addresses.
         .PARAMETER From
-        The message sender. Addresses may be formatted as described in the "To" parameter.
+        Specifies the sender's email address, in the same forms as To.
         .PARAMETER Subject
-        The message subject.
+        Specifies the subject of the message.
         .PARAMETER Body
-        The message body.
+        Specifies the body of the message, as plain text unless you use BodyAsHtml.
         .PARAMETER Attachments
-        A list of file paths to attach. A missing file causes the function to return False and write an error; inaccessible files can produce a terminating error.
+        Specifies the paths of files to attach. If a file is missing, the function sends nothing, writes an error and returns False.
         .PARAMETER MailServer
-        The SMTP relay server to use.
+        Specifies the name or IP address of the SMTP server that relays the message.
         .PARAMETER Port
-        The SMTP port. Defaults to 25. With -UseSsl, use a port that offers STARTTLS (usually 587 or 25), not 465.
+        Specifies the SMTP port. The default is 25. With UseSsl, use a port that offers STARTTLS, usually 587 or 25, not 465.
         .PARAMETER UseSsl
-        Encrypts the connection with STARTTLS before sending. Fails, sending nothing, if the server doesn't offer STARTTLS or its certificate isn't trusted.
+        Indicates that the connection is encrypted with STARTTLS before anything is sent. If the server doesn't offer STARTTLS or its certificate isn't trusted, nothing is sent and the function returns False.
         .PARAMETER Credential
-        The user name and password for SMTP authentication. Requires -UseSsl.
+        Specifies the user name and password for SMTP authentication. Requires UseSsl, so the password is never sent unencrypted.
         .PARAMETER BodyAsHtml
-        Sends the body as HTML instead of plain text.
-        .OUTPUTS
-        System.Boolean
+        Indicates that the body is HTML rather than plain text.
         .EXAMPLE
         Send-OZOMail -To "OZO Info <info@onezeroone.dev>" -From "OZO Noreply <noreply@onezeroone.dev>" -Subject "Test" -Body "This is a test." -MailServer "smtp.onezeroone.dev"
+        This command sends a plain-text message through an anonymous, unencrypted relay on port 25, and returns True when the server accepts it.
         .EXAMPLE
         Send-OZOMail -To "info@onezeroone.dev" -From "noreply@onezeroone.dev" -Subject "Test" -Body "<p>This is a test.</p>" -BodyAsHtml -MailServer "smtp.onezeroone.dev" -Port 587 -UseSsl -Credential (Get-Credential)
+        This command prompts for a user name and password, then sends an HTML message on port 587 over a connection encrypted with STARTTLS, authenticating with that credential.
+        .INPUTS
+        None. You can't pipe objects to this function.
+        .OUTPUTS
+        System.Boolean. The function returns True if the server accepted the message and otherwise False.
         .LINK
         https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Send-OZOMail.md
+        .NOTES
+        Implicit TLS (SMTPS, usually on port 465) isn't supported, because System.Net.Mail.SmtpClient can't use it; with UseSsl on port 465, the function warns and tries STARTTLS. Credential without UseSsl is refused with a System.ArgumentException, before any connection is made. The credential is never written to any output stream; the verbose message says only whether the connection is authenticated.
     #>
+
+    # Parameters
     [CmdLetBinding()] [OutputType([Boolean])] Param(
-        [Parameter(Mandatory=$true,HelpMessage="A list of message recipients")][Array]$To,
-        [Parameter(Mandatory=$false,HelpMessage="A list of additional recipients")][Array]$Cc = $null,
-        [Parameter(Mandatory=$false,HelpMessage="A list of additional [hidden] recipients")][Array]$Bcc = $null,
-        [Parameter(Mandatory=$true,HelpMessage="The message sender")][String]$From,
-        [Parameter(Mandatory=$true,HelpMessage="The message subject")][String]$Subject,
-        [Parameter(Mandatory=$true,HelpMessage="The message body.")][String]$Body,
-        [Parameter(Mandatory=$false,HelpMessage="A list of files to attach")][Array]$Attachments = $null,
-        [Parameter(Mandatory=$true,HelpMessage="The SMTP relay server to use")][String]$MailServer,
-        [Parameter(Mandatory=$false,HelpMessage="The SMTP port")][ValidateRange(1,65535)][Int32]$Port = 25,
-        [Parameter(Mandatory=$false,HelpMessage="Encrypt the connection with STARTTLS")][Switch]$UseSsl,
-        [Parameter(Mandatory=$false,HelpMessage="The SMTP user name and password; requires UseSsl")][ValidateNotNull()][PSCredential]$Credential,
-        [Parameter(Mandatory=$false,HelpMessage="Send the body as HTML")][Switch]$BodyAsHtml
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the recipients, as an array of email addresses or a comma-separated string. Each address can be plain, such as noreply@onezeroone.dev, or include a display name, such as One Zero One Noreply <noreply@onezeroone.dev>.")][Array]$To,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies additional recipients, in the same forms as To.")][Array]$Cc = $null,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies hidden recipients, in the same forms as To. Other recipients don't see these addresses.")][Array]$Bcc = $null,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the sender's email address, in the same forms as To.")][String]$From,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the subject of the message.")][String]$Subject,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the body of the message, as plain text unless you use BodyAsHtml.")][String]$Body,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the paths of files to attach. If a file is missing, the function sends nothing, writes an error and returns False.")][Array]$Attachments = $null,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the name or IP address of the SMTP server that relays the message.")][String]$MailServer,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the SMTP port. The default is 25. With UseSsl, use a port that offers STARTTLS, usually 587 or 25, not 465.")][ValidateRange(1,65535)][Int32]$Port = 25,
+        [Parameter(Mandatory=$false,HelpMessage="Indicates that the connection is encrypted with STARTTLS before anything is sent. If the server doesn't offer STARTTLS or its certificate isn't trusted, nothing is sent and the function returns False.")][Switch]$UseSsl,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the user name and password for SMTP authentication. Requires UseSsl, so the password is never sent unencrypted.")][ValidateNotNull()][PSCredential]$Credential,
+        [Parameter(Mandatory=$false,HelpMessage="Indicates that the body is HTML rather than plain text.")][Switch]$BodyAsHtml
     )
     # Determine if a credential was supplied without encryption
     If ($PSBoundParameters.ContainsKey("Credential") -And $UseSsl -eq $false) {
@@ -504,31 +588,34 @@ Function Send-OZOMail {
     # Initialize disposable objects for cleanup
     $ozoMail = $null
     $ozoSMTP = $null
-    # Determine whether the SMTP server is reachable
+    # Determine if the SMTP server is unreachable
     If ((Test-OZOTcpPort -ComputerName $MailServer -Port $Port) -eq $false) {
-        # Unable to reach the SMTP server
+        # SMTP server is unreachable; report it and return
         Write-Error -Message "Unable to connect to SMTP server '$MailServer' on port $Port." -Category ConnectionError -TargetObject $MailServer
         return $false
     }
+    # Try to build and send the message, always disposing of the client and message afterwards
     Try {
         # Construct a mail message object
         $ozoMail = New-Object Net.Mail.MailMessage
-        # Add the To recipients
+        # Iterate over the To recipients; add each to the message
         ForEach ($Recipient in $To) { $ozoMail.To.Add($Recipient) }
-        # Add the From sender, subject, and body
+        # Set the sender, subject and body, and whether the body is HTML
         $ozoMail.From = $From
         $ozoMail.Subject = $Subject
         $ozoMail.Body = $Body
         $ozoMail.IsBodyHtml = ($BodyAsHtml -eq $true)
-        # Add the Cc and Bcc recipients, if supplied
+        # Determine if Cc recipients were supplied; add each to the message
         If ($null -ne $Cc) { ForEach ($Recipient in $Cc) { $ozoMail.CC.Add($Recipient) } }
+        # Determine if Bcc recipients were supplied; add each to the message
         If ($null -ne $Bcc) { ForEach ($Recipient in $Bcc) { $ozoMail.Bcc.Add($Recipient) } }
-        # Add the attachments, if supplied
+        # Determine if attachments were supplied
         If ($null -ne $Attachments) {
+            # Attachments were supplied; iterate over the paths
             ForEach ($Path in $Attachments) {
                 # Determine if the attachment path does not identify a file
                 If (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-                    # Path is not a file; report it and stop
+                    # Path is not a file; report it and return
                     Write-Error -Message "Attachment file '$Path' was not found." -Category ObjectNotFound -TargetObject $Path
                     return $false
                 }
@@ -537,7 +624,7 @@ Function Send-OZOMail {
                 $ozoMail.Attachments.Add((New-Object Net.Mail.Attachment($ResolvedPath)))
             }
         }
-        # Establish an SMTP connection
+        # Create the SMTP client for the server and port
         $ozoSMTP = New-Object Net.Mail.SmtpClient($MailServer,$Port)
         # Use STARTTLS if requested
         $ozoSMTP.EnableSsl = ($UseSsl -eq $true)
@@ -546,18 +633,19 @@ Function Send-OZOMail {
             # Credential supplied; hand it to the client, which uses it only after STARTTLS has succeeded
             $ozoSMTP.Credentials = $Credential.GetNetworkCredential()
         }
+        # Log the connection settings; never the credential itself
         Write-Verbose -Message "Sending through '$MailServer' on port $Port (STARTTLS: $($UseSsl -eq $true); authenticated: $($PSBoundParameters.ContainsKey('Credential')))."
-        # Attempt to send the message
+        # Try to send the message
         Try {
             $ozoSMTP.Send($ozoMail)
-            # Return success
+            # Success; return
             return $true
         } Catch [System.Net.Mail.SmtpException] {
-            # Report SMTP send failures
+            # Failure; report the SMTP error and return
             Write-Error -ErrorRecord $_
             return $false
         } Catch [System.InvalidOperationException] {
-            # Report invalid SMTP operation failures
+            # Failure; report the invalid SMTP operation and return
             Write-Error -ErrorRecord $_
             return $false
         }
@@ -568,26 +656,36 @@ Function Send-OZOMail {
     }
 }
 
+# Test-OZOLocalAdministrator function
 Function Test-OZOLocalAdministrator {
     <#
         .SYNOPSIS
-        See description.
+        Tests whether the session is running as an elevated local administrator.
         .DESCRIPTION
-        Returns True if the current session is running as an elevated local administrator and otherwise False. It checks the current access token, not group membership: under User Account Control, a member of Administrators in a session that isn't elevated ("Run as administrator") gets False.
+        The Test-OZOLocalAdministrator function returns True if the current PowerShell session is running as an elevated local administrator and otherwise False. It checks the session's access token, not group membership: under User Account Control (UAC), a member of the Administrators group gets False until they start PowerShell with Run as administrator.
         .EXAMPLE
         Test-OZOLocalAdministrator
-        True
+        This command returns True in a PowerShell session started with Run as administrator.
+        .EXAMPLE
+        If (-not (Test-OZOLocalAdministrator)) { throw "Run this script as administrator." }
+        This command stops a script that isn't running elevated.
+        .INPUTS
+        None. You can't pipe objects to this function.
         .OUTPUTS
-        System.Boolean
+        System.Boolean. The function returns True if the session is elevated as a local administrator and otherwise False.
         .LINK
         https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Test-OZOLocalAdministrator.md
+        .NOTES
+        This function doesn't support the common parameters, and it ignores any arguments, as earlier versions did.
     #>
+
     # Parameters; none, and no CmdletBinding, so stray arguments are ignored as they always have been (callers such as "Test-OZOLocalAdministrator -eq $true" rely on it)
     [OutputType([Boolean])] Param()
-    # Return
+    # Return whether the session's access token is in the Administrators role, which is True only when elevated
     return (New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
+# Export the public functions
 Export-ModuleMember -Function `
     Get-OZO64BitPowerShell,
     Get-OZO8601Date,
