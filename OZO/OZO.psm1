@@ -574,10 +574,15 @@ Function Send-OZOMail {
         [Parameter(Mandatory=$true,HelpMessage="Specifies the name or IP address of the SMTP server that relays the message.")][String]$MailServer,
         [Parameter(Mandatory=$false,HelpMessage="Specifies the SMTP port. The default is 25. With UseSsl, use a port that offers STARTTLS, usually 587 or 25, not 465.")][ValidateRange(1,65535)][Int32]$Port = 25,
         [Parameter(Mandatory=$false,HelpMessage="Indicates that the connection is encrypted with STARTTLS before anything is sent. If the server doesn't offer STARTTLS or its certificate isn't trusted, nothing is sent and the function returns False.")][Switch]$UseSsl,
-        [Parameter(Mandatory=$false,HelpMessage="Specifies the user name and password for SMTP authentication. Requires UseSsl, so the password is never sent unencrypted.")][ValidateNotNull()][PSCredential]$Credential,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the user name and password for SMTP authentication. Requires UseSsl, so the password is never sent unencrypted.")][PSCredential]$Credential,
         [Parameter(Mandatory=$false,HelpMessage="Indicates that the body is HTML rather than plain text.")][Switch]$BodyAsHtml,
         [Parameter(Mandatory=$false,HelpMessage="Allows Credential with UseSsl even when the session has replaced certificate checking with a ServerCertificateValidationCallback.")][Switch]$AllowCustomCertificateValidation
     )
+    # Determine if a null credential was supplied; checked here, not with [ValidateNotNull()], which makes PowerShell prompt for a credential instead (a prompt that never returns in a headless Windows PowerShell 5.1)
+    If ($PSBoundParameters.ContainsKey("Credential") -And $null -eq $Credential) {
+        # Null credential; refuse before connecting, with the error ID and message that parameter validation gives
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new([System.Management.Automation.ParameterBindingException]::new("Cannot validate argument on parameter 'Credential'. The argument is null. Provide a valid value for the argument, and then try running the command again.",[System.ArgumentNullException]::new("Credential")),"ParameterArgumentValidationError",[System.Management.Automation.ErrorCategory]::InvalidData,$null))
+    }
     # Determine if a credential was supplied without encryption
     If ($PSBoundParameters.ContainsKey("Credential") -And $UseSsl -eq $false) {
         # Credential without encryption; refuse, so a password is never sent in clear text

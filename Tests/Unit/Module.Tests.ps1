@@ -171,7 +171,7 @@ Describe "Comment-based help" {
         $Help = Get-Help -Name $_ -Full
         ($Help.Description | Out-String).Trim() | Should -Not -BeNullOrEmpty
         @($Help.Examples.Example).Count | Should -BeGreaterThan 0
-        ($Help.relatedLinks | Out-String) | Should -Match ([Regex]::Escape("github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/" + $_ + ".md"))
+        ($Help.relatedLinks | Out-String -Width 4096) | Should -Match ([Regex]::Escape("github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/" + $_ + ".md"))
     }
     It "<_> documents every parameter" -ForEach $script:ExportedNames {
         $Help = Get-Help -Name $_ -Full

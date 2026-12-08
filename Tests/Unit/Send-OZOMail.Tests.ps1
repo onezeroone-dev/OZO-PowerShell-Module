@@ -289,8 +289,53 @@ Describe "Send-OZOMail" {
             Should -Invoke -CommandName Test-OZOTcpPort -ModuleName OZO -Times 0 -Exactly
             $script:Clients.Count | Should -Be 0
         }
-        It "rejects a null credential" {
-            { Send-OZOMail @script:BaseArguments -UseSsl -Credential $null } | Should -Throw
+        It "rejects a null credential before connecting, with the parameter-validation error ID (<Ssl>)" -ForEach @(@{ Ssl = $true }, @{ Ssl = $false }) {
+            # Calling with $null in this process is safe only if the declaration can't make PowerShell prompt; fail first if it could, rather than prompt or hang
+            $Parameter = (Get-Command -Name Send-OZOMail -Module OZO).Parameters["Credential"]
+            @($Parameter.Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateNotNullAttribute] -or $_ -is [System.Management.Automation.ValidateNotNullOrEmptyAttribute] -or ($_ -is [System.Management.Automation.ParameterAttribute] -and $_.Mandatory) }).Count | Should -Be 0 -Because "a null credential would open a prompt in this process"
+            $Thrown = $null
+            Try { $null = Send-OZOMail @script:BaseArguments -UseSsl:$Ssl -Credential $null } Catch { $Thrown = $_ }
+            $Thrown | Should -Not -BeNullOrEmpty
+            $Thrown.FullyQualifiedErrorId | Should -BeExactly "ParameterArgumentValidationError,Send-OZOMail"
+            $Thrown.CategoryInfo.Category | Should -Be ([System.Management.Automation.ErrorCategory]::InvalidData)
+            $Thrown.Exception | Should -BeOfType [System.Management.Automation.ParameterBindingException]
+            $Thrown.Exception.Message | Should -Match "parameter 'Credential'\. The argument is null\."
+            Should -Invoke -CommandName Test-OZOTcpPort -ModuleName OZO -Times 0 -Exactly
+            $script:Clients.Count | Should -Be 0
+        }
+        It "declares Credential without an attribute that makes PowerShell prompt for a null value" {
+            # [ValidateNotNull()], [ValidateNotNullOrEmpty()] or Mandatory make the binder run PSCredential's prompting conversion on $null
+            $Parameter = (Get-Command -Name Send-OZOMail -Module OZO).Parameters["Credential"]
+            $Parameter | Should -Not -BeNullOrEmpty
+            $Parameter.ParameterType | Should -Be ([PSCredential])
+            @($Parameter.Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateNotNullAttribute] -or $_ -is [System.Management.Automation.ValidateNotNullOrEmptyAttribute] }).Count | Should -Be 0
+            $Parameter.Attributes.Where({ $_ -is [System.Management.Automation.ParameterAttribute] })[0].Mandatory | Should -BeFalse
+        }
+        It "never prompts for a null credential, in a session whose host can't prompt (regression: 5.1 hung headless)" {
+            # A runspace without a host fails any prompt at once instead of waiting, so the old declaration shows up as a
+            # transformation error here instead of a hang; a timeout guards the run anyway. Nothing is mocked in that
+            # runspace, but the null check comes before any connection, and the server name never resolves.
+            $Shell = [PowerShell]::Create()
+            Try {
+                $null = $Shell.AddScript({
+                        Param ($ModulePath, $Arguments)
+                        Import-Module -Name $ModulePath -Force -ErrorAction Stop
+                        Send-OZOMail @Arguments -UseSsl -Credential $null
+                    }).AddArgument($script:OZOModulePath).AddArgument($script:BaseArguments)
+                $Async = $Shell.BeginInvoke()
+                $Finished = $Async.AsyncWaitHandle.WaitOne(60000)
+                # Determine if the call is still waiting; stop it, so the run can't hang
+                If ($Finished -eq $false) { $Shell.Stop() }
+                $Finished | Should -BeTrue -Because "Send-OZOMail -Credential `$null must fail at once, not wait"
+                $Output = @($Shell.EndInvoke($Async))
+                $Output.Count | Should -Be 0
+                $Errors = @($Shell.Streams.Error)
+                $Errors.Count | Should -Be 1
+                $Errors[0].FullyQualifiedErrorId | Should -BeExactly "ParameterArgumentValidationError,Send-OZOMail"
+                $Errors[0].Exception.Message | Should -Not -Match "prompt|Enter your credentials|transformation"
+            } Finally {
+                $Shell.Dispose()
+            }
         }
         It "never writes the password or user name to any stream, on success or failure (<Failure>)" -ForEach @(@{ Failure = "None" }, @{ Failure = "Smtp" }, @{ Failure = "IO" }) {
             $script:SmtpFailure = $Failure
