@@ -48,13 +48,12 @@ the human is rebuilding (2026-12-07).
 
 ## Next steps
 
-1. **Ask the human whether the Linux lab is back.** If yes, Linny builds
-   the Postfix relay on a lab VM to the spec in KNOWLEDGE.md ("Live TLS
-   test relay": three smtpd services on 2525, 2526 and 587, Dovecot SASL,
-   debug logging for the Windows tester, nothing leaves the relay) and
-   reports the VM name, relay name, mailbox path and account name. Then
-   Contesta runs `Tests/Invoke-LiveTests.ps1` with those parameters in both
-   editions (command in KNOWLEDGE.md).
+1. **Live TLS run (release gate, D4/D5):** Contesta was running it from the
+   OZO AD Lab client at the end of the 2026-12-08 session (relay on the
+   Debian lab VM 172.16.1.4; CA root in the client's LocalMachine\Root;
+   tester key in the client's `.ssh`; see KNOWLEDGE.md "Live TLS test
+   relay" and `claude/labs/ozo-ad-lab.md`). If her verdict isn't recorded
+   in LOG.md or STATUS, ask the human, then rerun it.
 2. **Commela** checks the new `-AllowCustomCertificateValidation` section
    and Notes in `Documentation/Send-OZOMail.md` (help edits need a test
    run). **Lawra's final check** of the notices and credits; Commela's open
