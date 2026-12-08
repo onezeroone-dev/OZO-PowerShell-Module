@@ -2,6 +2,16 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-08 (release gates)
+
+- Agents: consultant, Pshelly, Commela, Lawra, Contesta
+- Pshelly fixed the null-credential prompt hang (D6) and the width-fragile
+  help test; regression test in a hostless runspace fails fast on the old code.
+- Commela aligned Send-OZOMail help and docs with D4/D6; Lawra's final check
+  passed (wording in D7); credits now include Linny and Contesta.
+- Contesta: Green and sound; 319 passed, 1 skipped in both editions; AD lab
+  client 5.1 and 7 with no hang; 13 of 13 mutants killed. Ready for merge-release.
+
 ## 2026-12-08
 
 - Agents: consultant, Linny, Pshelly, Contesta

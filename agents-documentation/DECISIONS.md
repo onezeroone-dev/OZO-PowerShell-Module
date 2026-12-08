@@ -36,3 +36,15 @@ supersedes the old one, and note that in the old entry.
 - **Decision (the human):** the live STARTTLS tests run from the rebuilt OZO AD Lab Windows 11 client, not the human's workstation. Linny's throwaway lab CA root is imported into that client's `LocalMachine\Root`. The tester reads the relay log with a separate, restricted SSH key, never the agents' root key.
 - **Alternatives:** the workstation (trust-store change on the human's own machine); a Microsoft AD CS on the DC (more realistic, but much more setup than this test needs; worth it later for LDAPS or auto-enrolment).
 - **Why:** keeps trust-store changes in a disposable VM, tests from a real domain member, and shares the Pester and PowerShell 7 setup with OZOAD's integration run. The human prefers simple.
+
+## D6: Reject a null Send-OZOMail credential in the body (2026-12-08)
+
+- **Decision:** `-Credential` is a plain `[PSCredential]`; the function rejects `$null` as its first statement with a `ParameterBindingException` (error ID `ParameterArgumentValidationError,Send-OZOMail`, category InvalidData), instead of `[ValidateNotNull()]`.
+- **Alternatives:** keep `[ValidateNotNull()]` (prompts for a credential on `$null`; hangs under PowerShell Direct on 5.1).
+- **Why:** Contesta found the hang on the AD lab client; Pshelly showed the prompt happens in both editions. The visible error stays the same; only the exact exception type (now the base `ParameterBindingException`) and its empty `.ParameterName` differ, and `-Credential` is new in 1.9.0. Consultant's call under the human's "use good judgement" (2026-12-08).
+- **Revisit if:** a caller needs `.ParameterName` on the error.
+
+## D7: Lawra's final-check wording (2026-12-08)
+
+- **Decision:** the README trademark line names Active Directory and Visual Studio Code; "VS Code" became "Visual Studio Code"; the `New-OZOSecurePassword` help and docs say `-RequireEachClass` meets the *character requirement* of the AD complexity rule (three of five categories) and that the rule also rejects account or full names and minimum length is separate; SECURITY.md says fixes, like the module, come with no warranty.
+- **Why:** Lawra's final check (no blockers): the old AD sentence overclaimed. The Copilot credit for 1.8.0 is left unchanged until the human confirms it (open question).

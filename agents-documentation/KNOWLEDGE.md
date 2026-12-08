@@ -13,9 +13,11 @@ Labels: **Verified** (observed or tested, with evidence) · **Inferred**
   (open findings, expected to fail; each also carries the finding ID). The
   tests import the repo's `OZO\OZO.psd1` (never an installed copy), mock
   everything external and never send mail (fake SmtpClient plus the
-  unresolvable `smtp.ozo-test.invalid`). **Verified** (2026-12-07,
-  Pshelly): 295 passed, 0 failed, 1 skipped, 10 not run (C1, C2), exit 0,
-  on 7.6.10 and 5.1.26100. `Tests/ozo-tests.ps1` was retired (D3).
+  unresolvable `smtp.ozo-test.invalid`). **Verified** (2026-12-08,
+  Contesta's official run): 319 passed, 0 failed, 1 skipped, exit 0, on
+  pwsh 7.6.10 and 5.1.26100; on the AD lab client over PowerShell Direct
+  307 passed, 13 skipped (12 `Get-OZOUserInteractive` child-session cases
+  need a user-interactive parent), exit 0 in both editions, no hang. `Tests/ozo-tests.ps1` was retired (D3).
 - **Help edits need a test run.** `Tests/Unit/Module.Tests.ps1` reads the
   comment-based help (description, example, documentation link, every
   parameter documented, synopsis) and the README function list, so a
@@ -38,8 +40,10 @@ Labels: **Verified** (observed or tested, with evidence) · **Inferred**
   with a reason, and **the release gate needs them**. `-MailboxPath` is
   kept for compatibility only: the relay's `count` verb reads its fixed
   mailbox. Run without a relay (`Invoke-Pester .\Tests\Integration`), every
-  test skips. **Full run not done yet**; see the lab doc for what has been
-  checked.
+  test skips. **Verified** 2026-12-08 (Contesta, from the AD lab client):
+  9/9 on 5.1 and 7, exit 0. Contesta judged on 2026-12-08 that the changes
+  since (null-credential check, help text) don't touch the live path for a
+  real credential, so no rerun was needed.
 
 ## Live TLS test relay (for `Tests\Invoke-LiveTests.ps1`)
 
@@ -95,7 +99,7 @@ checks). What this repo's tests rely on:
   throw before connecting.
 ## Architecture and key facts
 - One script module, `OZO/OZO.psm1`, with manifest `OZO/OZO.psd1`:
-  version 1.8.0, `PowerShellVersion = '5.1'`, no `RequiredModules`, an
+  version 1.9.0 on the branch (1.8.0 on the Gallery), `PowerShellVersion = '5.1'`, no `RequiredModules`, an
   explicit `FunctionsToExport` list of 10 functions matching the
   `Export-ModuleMember` call. **Verified** (read 2026-12-04).
 - `Get-OZOSecureRandomIndex` is a helper for `New-OZOSecurePassword` but is
@@ -119,7 +123,26 @@ checks). What this repo's tests rely on:
 
 ## Pitfalls and fixes
 
-- None recorded yet.
+- **Binding `$null` to `[ValidateNotNull()][PSCredential]` prompts for a
+  credential** (in both editions; under PowerShell Direct on 5.1 the prompt
+  never returns). Fixed in 1.9.0 (D6): `-Credential` is a plain
+  `[PSCredential]` and `$null` is rejected in the body. Shared entry:
+  `~/Git/Orchestrator/claude/knowledge/powershell-pitfalls.md`. **Verified**
+  2026-12-08.
+- **`Out-String` wraps at the host width** (99 columns under PowerShell
+  Direct): help tests use `Out-String -Width 4096`. **Verified** 2026-12-08.
+
+## Contesta's mutants (2026-12-08, at acde747; harness not kept)
+
+All killed by `Send-OZOMail.Tests.ps1` and `Module.Tests.ps1` (pwsh 7; N1,
+N3, N4, A1 and D3 also in 5.1): **N1** body null check removed; **N3**
+`[ValidateNotNull()]` restored; **N4** `[ValidateNotNullOrEmpty()]`;
+**A1** AuthenticationException catch removed; **D1** D4 refusal removed;
+**D2** refusal ignores `-AllowCustomCertificateValidation`; **D3** function
+clears the session callback; **D4** callback warning made verbose; **D5**
+callback check without `-UseSsl`; **D6** whole callback block removed;
+**C1** credential-without-`-UseSsl` check removed; **L1** Send-OZOMail
+`.LINK` broken; **T1** credential not handed to the client.
 
 ## Hypotheses to test
 

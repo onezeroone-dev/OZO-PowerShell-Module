@@ -21,12 +21,13 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
   ([SECURITY-REVIEW-2026-12-07.md](SECURITY-REVIEW-2026-12-07.md)); D4 done
   2026-12-07.
 - [x] **M3: Comments and documentation pass with Commela** (2026-12-07):
-  help, docs pages, README, SECURITY.md. Lawra's final check pending.
-- [~] **M4: Automated test suite**: Pester suite (315 tests, 2026-12-07)
-  replaced the smoke script; the live STARTTLS set and Contesta's audit are
-  pending.
-- [ ] **M5: Release 1.9.0**: after the live TLS test, Lawra and Contesta;
-  merge-release, then the human signs and publishes.
+  help, docs pages, README, SECURITY.md. Lawra's final check passed
+  2026-12-08 (no blockers; her wording applied).
+- [x] **M4: Automated test suite** (2026-12-08): Pester suite (319 tests)
+  replaced the smoke script; live STARTTLS gate 9/9; Contesta's official
+  run and audit Green and sound (13 of 13 mutants killed).
+- [ ] **M5: Release 1.9.0**: every gate passed 2026-12-08; waits for the
+  human's go-ahead for merge-release, then the human signs and publishes.
 
 ## Plan variants
 
