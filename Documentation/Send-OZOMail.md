@@ -225,7 +225,7 @@ Specifies additional recipients, in the same forms as `To`.
 
 Specifies the user name and password for SMTP authentication. Requires `UseSsl`, so the password is never sent unencrypted. Without `UseSsl`, the function throws a `System.ArgumentException` before it connects to anything. The credential is never written to any output stream.
 
-If `Credential` is `$null`, the function throws a parameter-validation error (error ID `ParameterArgumentValidationError`, category `InvalidData`) before it connects to anything; it never prompts. As with other PowerShell commands, a user name on its own, such as `-Credential "ozo-user"`, makes PowerShell prompt for the password, so a script that runs unattended should pass a `PSCredential` object, such as one from `Get-Credential` or a secret store.
+If `Credential` is `$null` or the empty credential `[PSCredential]::Empty`, the function throws a parameter-validation error (error ID `ParameterArgumentValidationError`, category `InvalidData`) before it connects to anything; it never prompts. As with other PowerShell commands, a user name on its own, such as `-Credential "ozo-user"`, makes PowerShell prompt for the password, so a script that runs unattended should pass a `PSCredential` object, such as one from `Get-Credential` or a secret store.
 
 #### Parameter properties
 

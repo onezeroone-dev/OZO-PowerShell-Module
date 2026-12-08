@@ -256,7 +256,7 @@ Describe "Send-OZOMail" {
             $script:Clients[0].Sent[0].EnableSsl | Should -BeTrue
         }
         It "returns False, sending nothing further, when STARTTLS fails" {
-            # SmtpClient reports a server without STARTTLS, or an untrusted certificate, as an SmtpException from Send
+            # SmtpClient reports a server without STARTTLS as an SmtpException from Send; an untrusted certificate surfaces as an AuthenticationException instead, covered under "when sending fails"
             $script:SmtpFailure = "Smtp"
             Send-OZOMail @script:BaseArguments -UseSsl -ErrorAction SilentlyContinue | Should -BeFalse
             $script:Clients[0].Disposed | Should -BeTrue
@@ -303,6 +303,18 @@ Describe "Send-OZOMail" {
             Should -Invoke -CommandName Test-OZOTcpPort -ModuleName OZO -Times 0 -Exactly
             $script:Clients.Count | Should -Be 0
         }
+        It "rejects [PSCredential]::Empty before connecting, with the parameter-validation error ID (<Ssl>)" -ForEach @(@{ Ssl = $true }, @{ Ssl = $false }) {
+            # The empty credential is already a PSCredential, so binding it never prompts; without this check, PowerShell 7 sent unauthenticated (GetNetworkCredential returns null) and 5.1 threw a MethodInvocationException after probing the server
+            $Thrown = $null
+            Try { $null = Send-OZOMail @script:BaseArguments -UseSsl:$Ssl -Credential ([PSCredential]::Empty) } Catch { $Thrown = $_ }
+            $Thrown | Should -Not -BeNullOrEmpty
+            $Thrown.FullyQualifiedErrorId | Should -BeExactly "ParameterArgumentValidationError,Send-OZOMail"
+            $Thrown.CategoryInfo.Category | Should -Be ([System.Management.Automation.ErrorCategory]::InvalidData)
+            $Thrown.Exception | Should -BeOfType [System.Management.Automation.ParameterBindingException]
+            $Thrown.Exception.Message | Should -Match "parameter 'Credential'\. The argument is an empty credential"
+            Should -Invoke -CommandName Test-OZOTcpPort -ModuleName OZO -Times 0 -Exactly
+            $script:Clients.Count | Should -Be 0
+        }
         It "declares Credential without an attribute that makes PowerShell prompt for a null value" {
             # [ValidateNotNull()], [ValidateNotNullOrEmpty()] or Mandatory make the binder run PSCredential's prompting conversion on $null
             $Parameter = (Get-Command -Name Send-OZOMail -Module OZO).Parameters["Credential"]
@@ -314,7 +326,8 @@ Describe "Send-OZOMail" {
         It "never prompts for a null credential, in a session whose host can't prompt (regression: 5.1 hung headless)" {
             # A runspace without a host fails any prompt at once instead of waiting, so the old declaration shows up as a
             # transformation error here instead of a hang; a timeout guards the run anyway. Nothing is mocked in that
-            # runspace, but the null check comes before any connection, and the server name never resolves.
+            # runspace, but the null check comes before any connection; if a regression let the call past it, the unmocked
+            # reachability probe would look up smtp.ozo-test.invalid in DNS, which fails (.invalid never resolves), so nothing is sent.
             $Shell = [PowerShell]::Create()
             Try {
                 $null = $Shell.AddScript({

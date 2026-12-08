@@ -144,6 +144,20 @@ callback check without `-UseSsl`; **D6** whole callback block removed;
 **C1** credential-without-`-UseSsl` check removed; **L1** Send-OZOMail
 `.LINK` broken; **T1** credential not handed to the client.
 
+## Contesta's mutants for the empty-credential check (2026-12-08, at 984bdd7 + diff)
+
+Harness in the scratchpad (not kept). Run on `Send-OZOMail.Tests.ps1`, pwsh 7
+and 5.1, identical results. **O0** pre-fix `OZO.psm1`: killed. **E1** check
+removed: killed. **E2** condition inverted: killed. **E3** reference-compare
+to `[PSCredential]::Empty`: survived, *equivalent*. **E4** `ContainsKey`
+guard dropped: killed. **E5** error ID changed: killed. **E6** check after
+the TCP probe: killed. **E7** check after the `-UseSsl` check: killed. **E8**
+Write-Error + return $false: killed. **E9** check only with `-UseSsl`:
+killed. **E10** `-eq [PSCredential]::Empty`: survived, *equivalent*.
+E3/E10 are equivalent because `[PSCredential]::new()` refuses a null or
+empty user name, so Empty is the only PSCredential with one (verified in
+both editions). Old mutants N1, C1, T1, D1, A1 rerun: all still killed.
+
 ## Hypotheses to test
 
 - `Get-OZOHostname` with no argument returns `$Env:COMPUTERNAME`, which is

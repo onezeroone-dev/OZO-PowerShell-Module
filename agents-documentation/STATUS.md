@@ -19,6 +19,18 @@ upgrade steps with a pointer to it (PaulBlart's finding M2; procedure by
 Pshelly, reviewed by PaulBlart). Docs only; the unit suite still passes in
 both editions (Commela's run), so Contesta's verdict above stands.
 
+**Later on 2026-12-08 (the human approved):** `Send-OZOMail` now refuses
+`-Credential ([PSCredential]::Empty)` like `$null` (Pshelly; before, pwsh 7
+sent unauthenticated and 5.1 threw a NullReferenceException after the TCP
+probe). The `Test-OZOLocalAdministrator` test now calls
+`$env:SystemRoot\System32\whoami.exe` (from Git Bash, Git's whoami ran and
+the test passed hollowly). The README Copilot credit uses Lawra's wording,
+confirmed by the human (Copilot in VS Code; it did code reviews). Commela
+reviewed the wording. Contesta reran: **Green and sound**, 321 passed,
+1 skipped, exit 0 in pwsh 7.6.10 and 5.1.26100.9818; 11 new mutants (9
+killed, 2 equivalent; KNOWLEDGE.md). No AD-lab or live TLS rerun needed (the
+check returns before any connection). CHANGELOG date set to 2026-Dec-08.
+
 ## Blocker
 
 None. merge-release waits for the human's go-ahead.
@@ -30,11 +42,13 @@ None. merge-release waits for the human's go-ahead.
    CHANGELOG 1.9.0 date (`CHANGELOG.md:5`, now 2026-Dec-07) to the release
    date first. The human signs and publishes; then OZO-Lab raises its
    OZO 1.8.0 pin.
-2. **Optional test tidy-ups (Pshelly)**, not blocking:
-   `Tests/Unit/Send-OZOMail.Tests.ps1:259` comment still says an untrusted
-   certificate surfaces as SmtpException (it's AuthenticationException now);
-   `:314-339` the regression runspace is unmocked, so a regression would do a
-   DNS lookup of `smtp.ozo-test.invalid` (say so in a comment).
+2. **Test follow-ups (Pshelly, for 1.9.1 or later; not blocking):**
+   F1 (Contesta): `Tests/Unit/Test-OZOLocalAdministrator.Tests.ps1:16-23`
+   can't tell "whoami failed or printed nothing" from "not in
+   Administrators", so it still passes silently when unelevated; capture the
+   CSV, assert `$LASTEXITCODE` is 0 and at least one row (Everyone, S-1-1-0)
+   before filtering. Optional: add a `[PSCredential]::Empty` case to the
+   no-host runspace test (`Send-OZOMail.Tests.ps1:~326-349`).
 3. **Optional (Linny):** a relay-side `mark <token>` verb would let the live
    log check slice per test (Pshelly's note; the time window passed the gate).
 4. **OZO-Publish-PowerShell** calls `Test-OZOLocalAdministrator -eq $true`
@@ -50,16 +64,10 @@ None. merge-release waits for the human's go-ahead.
 
 ## Open questions
 
-- **Copilot credit (Lawra):** did GitHub Copilot do *code reviews* for 1.8.0,
-  and was it the "Copilot SDK" or Copilot in Visual Studio Code?
-  (`README.md:94`, `CHANGELOG.md:6`; her proposed wording:
-  "The maintainer wrote versions 1.0.0 to 1.7.0, and
-  version 1.8.0 with help from GitHub Copilot in Visual Studio Code, which
-  collaborated on code reviews, bug fixes, secure password generation and
-  documentation improvements." Drop "code reviews" if not.)
-- `Send-OZOMail -UseSsl -Credential ([PSCredential]::Empty)` still binds and
-  probably sends unauthenticated (Pshelly, inferred): reject it like `$null`?
-  `-Credential` is new in 1.9.0, so now is the cheapest time.
+- `Send-OZOMail` accepts a whitespace-only user name such as
+  `[PSCredential]::new(" ", $ss)` (Contesta). Low risk (the server rejects
+  it, nothing goes out unencrypted). The human, 2026-12-08: note for later;
+  decide in a later version (`IsNullOrWhiteSpace`?).
 - Long term (PaulBlart, informational): SmtpClient is not recommended for
   new development; MailKit or Microsoft Graph some day?
 - EU Cyber Resilience Act applicability (Lawra, informational, all module
