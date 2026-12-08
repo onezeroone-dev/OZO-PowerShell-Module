@@ -48,6 +48,7 @@ class OZOFakeSmtpClient {
     # Set by the module, as on a real SmtpClient
     [Boolean]$EnableSsl = $false
     [System.Net.ICredentialsByHost]$Credentials = $null
+    [Int32]$Timeout = 100000
     [System.Collections.Generic.List[Hashtable]]$Sent = [System.Collections.Generic.List[Hashtable]]::new()
     OZOFakeSmtpClient([String]$HostName, [Int32]$Port, [String]$Failure) {
         $this.HostName = $HostName

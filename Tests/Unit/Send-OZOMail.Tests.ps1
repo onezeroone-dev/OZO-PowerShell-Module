@@ -16,6 +16,14 @@ BeforeAll {
 }
 
 Describe "Send-OZOMail" {
+    BeforeAll {
+        # Start every test with no session-wide certificate callback, and put back whatever the session had afterwards
+        $script:SavedCallback = [System.Net.ServicePointManager]::ServerCertificateValidationCallback
+        [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $null
+    }
+    AfterAll {
+        [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $script:SavedCallback
+    }
     BeforeEach {
         # The failure the next fake client simulates, and the clients created
         $script:SmtpFailure = "None"
@@ -302,6 +310,75 @@ Describe "Send-OZOMail" {
             Send-OZOMail @Arguments -BodyAsHtml | Should -BeTrue
             $script:Clients[0].Sent[0].IsBodyHtml | Should -BeTrue
             $script:Clients[0].Sent[0].Body | Should -BeExactly "<p>Hello</p>"
+        }
+        It "shortens the SMTP timeout to 15 seconds on port 465, with or without -UseSsl" -ForEach @(@{ Ssl = $true }, @{ Ssl = $false }) {
+            $null = Send-OZOMail @script:BaseArguments -Port 465 -UseSsl:$Ssl -WarningAction SilentlyContinue
+            $script:Clients[0].Timeout | Should -Be 15000
+        }
+        It "leaves the SMTP timeout at its default on port <OtherPort>" -ForEach @(@{ OtherPort = 25 }, @{ OtherPort = 587 }) {
+            $null = Send-OZOMail @script:BaseArguments -Port $OtherPort -UseSsl
+            $script:Clients[0].Timeout | Should -Be 100000
+        }
+    }
+
+    Context "when the session has a certificate validation callback (D4)" {
+        BeforeAll {
+            $SecurePassword = [System.Security.SecureString]::new()
+            ForEach ($Character in "OZO-SECRET-D4".ToCharArray()) { $SecurePassword.AppendChar($Character) }
+            $script:D4Credential = [PSCredential]::new("ozo-user", $SecurePassword)
+        }
+        BeforeEach {
+            # Accept any certificate, as many admin scripts do; the outer AfterAll and this AfterEach put the session back
+            $script:Callback = [System.Net.Security.RemoteCertificateValidationCallback] { $true }
+            [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $script:Callback
+        }
+        AfterEach {
+            [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $null
+        }
+        It "refuses -Credential with -UseSsl, before connecting, and leaves the callback in place" {
+            $Thrown = $null
+            Try { $null = Send-OZOMail @script:BaseArguments -Port 587 -UseSsl -Credential $script:D4Credential -WarningAction SilentlyContinue } Catch { $Thrown = $_ }
+            $Thrown | Should -Not -BeNullOrEmpty
+            $Thrown.Exception | Should -BeOfType [System.InvalidOperationException]
+            $Thrown.Exception.Message | Should -Match "AllowCustomCertificateValidation"
+            ($Thrown | Out-String) | Should -Not -Match "OZO-SECRET-D4"
+            Should -Invoke -CommandName Test-OZOTcpPort -ModuleName OZO -Times 0 -Exactly
+            $script:Clients.Count | Should -Be 0
+            [System.Object]::ReferenceEquals([System.Net.ServicePointManager]::ServerCertificateValidationCallback, $script:Callback) | Should -BeTrue
+        }
+        It "sends -Credential with -UseSsl when -AllowCustomCertificateValidation is given, with a warning" {
+            $Warnings = $null
+            Send-OZOMail @script:BaseArguments -Port 587 -UseSsl -Credential $script:D4Credential -AllowCustomCertificateValidation -WarningVariable Warnings -WarningAction SilentlyContinue | Should -BeTrue
+            @($Warnings).Count | Should -Be 1
+            [String]$Warnings[0] | Should -Match "ServerCertificateValidationCallback"
+            $script:Clients[0].Credentials.UserName | Should -BeExactly "ozo-user"
+            [System.Object]::ReferenceEquals([System.Net.ServicePointManager]::ServerCertificateValidationCallback, $script:Callback) | Should -BeTrue
+        }
+        It "warns and sends with -UseSsl and no credential" {
+            $Warnings = $null
+            Send-OZOMail @script:BaseArguments -Port 587 -UseSsl -WarningVariable Warnings -WarningAction SilentlyContinue | Should -BeTrue
+            @($Warnings).Count | Should -Be 1
+            [String]$Warnings[0] | Should -Match "ServerCertificateValidationCallback"
+            $script:Clients[0].Sent.Count | Should -Be 1
+            [System.Object]::ReferenceEquals([System.Net.ServicePointManager]::ServerCertificateValidationCallback, $script:Callback) | Should -BeTrue
+        }
+        It "neither warns nor refuses without -UseSsl, because no certificate is checked" {
+            $Warnings = $null
+            Send-OZOMail @script:BaseArguments -WarningVariable Warnings -WarningAction SilentlyContinue | Should -BeTrue
+            @($Warnings).Count | Should -Be 0
+        }
+        It "still refuses -Credential without -UseSsl, even with -AllowCustomCertificateValidation" {
+            { Send-OZOMail @script:BaseArguments -Credential $script:D4Credential -AllowCustomCertificateValidation } | Should -Throw -ExceptionType ([System.ArgumentException])
+        }
+    }
+
+    Context "when the session has no certificate validation callback" {
+        It "neither warns nor needs -AllowCustomCertificateValidation for -Credential with -UseSsl" {
+            $SecurePassword = [System.Security.SecureString]::new()
+            ForEach ($Character in "x".ToCharArray()) { $SecurePassword.AppendChar($Character) }
+            $Warnings = $null
+            Send-OZOMail @script:BaseArguments -Port 587 -UseSsl -Credential ([PSCredential]::new("ozo-user", $SecurePassword)) -WarningVariable Warnings -WarningAction SilentlyContinue | Should -BeTrue
+            @($Warnings).Count | Should -Be 0
         }
     }
 }

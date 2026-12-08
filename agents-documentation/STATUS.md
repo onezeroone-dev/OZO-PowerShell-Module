@@ -1,55 +1,67 @@
 # Status: resume here
 
-Last handoff: 2026-12-05
+Last handoff: 2026-12-07
 
-The project is in **onboarding**. On 2026-12-04 Pshelly read the module and
-wrote the onboarding plan. OZO 1.8.0 was published to the PowerShell Gallery
-by the human on 2026-12-05.
+OZO **1.9.0** is nearly ready, on branch
+`fix-get-ozouserinteractive-noninteractive` (it moves to `development` at
+merge-release). It replaces the never-released 1.8.1 (D3). On 2026-12-07:
+Pshelly built a Pester suite and reviewed the code
+([REVIEW-2026-12-07.md](REVIEW-2026-12-07.md)); the human approved the fix
+list and opt-in features (D2 corrected, D3): the `-NonInteractive` fix now
+skips host-parameter values, `Get-OZOYesNo` stops at end of input, dates are
+culture-proof, `Send-OZOMail` gains `-Port`, `-UseSsl` (STARTTLS),
+`-Credential` (requires `-UseSsl`) and `-BodyAsHtml`, and
+`New-OZOSecurePassword` gains `-RequireEachClass` and `-AsSecureString`.
+The smoke script is retired. Commela rewrote help, README, docs pages and
+SECURITY.md; PaulBlart's security review found no critical or high issues
+([SECURITY-REVIEW-2026-12-07.md](SECURITY-REVIEW-2026-12-07.md)). Last full
+run: **305 passed, 1 skipped** (the `UserInteractive=false` path) in pwsh
+7.6.10 and 5.1.26100 (Commela's run after her docs pass).
 
-A fix for **1.8.1** is on branch `fix-get-ozouserinteractive-noninteractive`.
-In 1.8.0, `Get-OZOUserInteractive` returned True in a session started with
-`-NonInteractive`, where `Read-Host` and `Get-OZOYesNo` fail. Pshelly found
-this while building the OZO Lab rework scripts. 1.8.1 also checks the
-host's own parameters for `-NonInteractive` or an abbreviation of it. See
-[DECISIONS.md](DECISIONS.md) D2. The version, CHANGELOG and documentation
-page are updated.
-
-**Tests:** `pwsh -NoProfile -File .\Tests\ozo-tests.ps1` and
-`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\ozo-tests.ps1`.
-Both gave 12 passed, 0 failed, on 2026-12-05. The new test fails on 1.8.0.
+**D4 done (Pshelly, 2026-12-07):** with `-UseSsl` and a session-wide
+`ServerCertificateValidationCallback`, `Send-OZOMail -Credential` throws
+before connecting unless `-AllowCustomCertificateValidation` is given;
+otherwise it warns and sends; the callback is never changed. Port 465 gets
+a 15-second timeout. **315 passed, 1 skipped**, exit 0, in pwsh 7.6.10 and
+5.1 (Pshelly's run); the new tests fail on the previous code (exit 7).
+PSScriptAnalyzer 0 findings. An opt-in live test set
+(`Tests/Invoke-LiveTests.ps1`, `Tests/Integration/Send-OZOMail.Live.Tests.ps1`)
+is written but not run; the relay spec is in
+[KNOWLEDGE.md](KNOWLEDGE.md), "Live TLS test relay".
 
 ## Blocker
 
-The human decides on D2 before merging. The fix changes the function's
-default result, and the project handoff rule says new behaviour goes behind
-an opt-in parameter.
+The live STARTTLS test (a release gate, D4) needs the OZO Linux Lab, which
+the human is rebuilding (2026-12-07).
 
 ## Next steps
 
-1. **The human:** read D2. Either merge the branch (squash) and publish
-   1.8.1, or ask for the opt-in form instead: keep the old default and add
-   a switch such as `-IncludeNonInteractive`. To open the PR, use
-   https://github.com/onezeroone-dev/OZO-PowerShell-Module/pull/new/fix-get-ozouserinteractive-noninteractive
-2. Then resume onboarding:
-   - read the onboarding plan,
-     [plans/ozo-powershell-module-onboarding-plan-1.md](plans/ozo-powershell-module-onboarding-plan-1.md),
-     and confirm its scope with the human;
-   - M2: Pshelly's code review, grouped must fix / should fix / consider;
-   - M3 with Commela;
-   - M4: a Pester suite.
+1. **Ask the human whether the Linux lab is back.** If yes, Linny builds
+   the Postfix relay on a lab VM to the spec in KNOWLEDGE.md ("Live TLS
+   test relay": three smtpd services on 2525, 2526 and 587, Dovecot SASL,
+   debug logging for the Windows tester, nothing leaves the relay) and
+   reports the VM name, relay name, mailbox path and account name. Then
+   Contesta runs `Tests/Invoke-LiveTests.ps1` with those parameters in both
+   editions (command in KNOWLEDGE.md).
+2. **Commela** checks the new `-AllowCustomCertificateValidation` section
+   and Notes in `Documentation/Send-OZOMail.md` (help edits need a test
+   run). **Lawra's final check** of the notices and credits; Commela's open
+   questions for her: is the Copilot credit for 1.8.0 accurate, does "VS
+   Code" need a trademark line, does "Active Directory complexity rule" on
+   a docs page need a notice, and SECURITY.md's no-warranty line.
+3. **Contesta's official run and audit** of the unit suite (including the
+   D4 tests), then **merge-release** (ask the human): v1.9.0. The human
+   signs and publishes; then OZO-Lab raises its OZO 1.8.0 pin.
+4. **OZO-Publish-PowerShell** calls `Test-OZOLocalAdministrator -eq $true`
+   (noted in its KNOWLEDGE.md); fix there so OZO could add
+   `[CmdletBinding()]` one day.
 
 ## Done but unverified
 
-- 1.8.1 isn't published. The OZO Lab scripts don't need it, because they
-  check `-NonInteractive` themselves.
+- The real SmtpClient's fail-closed behaviour with STARTTLS (step 2).
+- `Publish-Module` packing `OZO/LICENSE` (`Compress-PSResource` verified it).
 
 ## Open questions
 
-- D2: change the default (the branch as it stands) or use an opt-in switch?
-- `Get-OZOSecureRandomIndex` is exported and has a Documentation page, but
-  the README doesn't list it. Was exporting it intended? It must stay
-  exported either way, for backwards compatibility.
-- Should `Tests/ozo-tests.ps1` be kept alongside a new Pester suite, or
-  replaced by it?
-- Known PSSA warning: `PSUseShouldProcessForStateChangingFunctions` on
-  `New-OZOSecurePassword` (`OZO/OZO.psm1:225`). It predates 1.8.1.
+- Long term (PaulBlart, informational): SmtpClient is not recommended for
+  new development; MailKit or Microsoft Graph some day? Not needed for 1.9.0.

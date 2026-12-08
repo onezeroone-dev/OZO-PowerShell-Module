@@ -544,6 +544,8 @@ Function Send-OZOMail {
         Specifies the user name and password for SMTP authentication. Requires UseSsl, so the password is never sent unencrypted.
         .PARAMETER BodyAsHtml
         Indicates that the body is HTML rather than plain text.
+        .PARAMETER AllowCustomCertificateValidation
+        Allows Credential with UseSsl even when the session has replaced certificate checking with [System.Net.ServicePointManager]::ServerCertificateValidationCallback. Without this switch, the function refuses to send a credential in that case, because a callback such as { $true } accepts any certificate, so an attacker on the network could read the password. Use it only when you know what the callback checks.
         .EXAMPLE
         Send-OZOMail -To "OZO Info <info@onezeroone.dev>" -From "OZO Noreply <noreply@onezeroone.dev>" -Subject "Test" -Body "This is a test." -MailServer "smtp.onezeroone.dev"
         This command sends a plain-text message through an anonymous, unencrypted relay on port 25, and returns True when the server accepts it.
@@ -557,7 +559,7 @@ Function Send-OZOMail {
         .LINK
         https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Send-OZOMail.md
         .NOTES
-        Implicit TLS (SMTPS, usually on port 465) isn't supported, because System.Net.Mail.SmtpClient can't use it; with UseSsl on port 465, the function warns and tries STARTTLS. Credential without UseSsl is refused with a System.ArgumentException, before any connection is made. The credential is never written to any output stream; the verbose message says only whether the connection is authenticated.
+        Implicit TLS (SMTPS, usually on port 465) isn't supported, because System.Net.Mail.SmtpClient can't use it; with UseSsl on port 465, the function warns and tries STARTTLS. On port 465 the SMTP timeout is 15 seconds instead of 100, so a server that waits for implicit TLS fails quickly. SmtpClient checks the server's certificate with [System.Net.ServicePointManager]::ServerCertificateValidationCallback when the session has set one (some scripts set it to { $true } to accept any certificate); with UseSsl, the function then warns, and with Credential it refuses unless AllowCustomCertificateValidation is given. It never changes the callback, which belongs to the whole session. Credential without UseSsl is refused with a System.ArgumentException, before any connection is made. The credential is never written to any output stream; the verbose message says only whether the connection is authenticated.
     #>
 
     # Parameters
@@ -573,12 +575,23 @@ Function Send-OZOMail {
         [Parameter(Mandatory=$false,HelpMessage="Specifies the SMTP port. The default is 25. With UseSsl, use a port that offers STARTTLS, usually 587 or 25, not 465.")][ValidateRange(1,65535)][Int32]$Port = 25,
         [Parameter(Mandatory=$false,HelpMessage="Indicates that the connection is encrypted with STARTTLS before anything is sent. If the server doesn't offer STARTTLS or its certificate isn't trusted, nothing is sent and the function returns False.")][Switch]$UseSsl,
         [Parameter(Mandatory=$false,HelpMessage="Specifies the user name and password for SMTP authentication. Requires UseSsl, so the password is never sent unencrypted.")][ValidateNotNull()][PSCredential]$Credential,
-        [Parameter(Mandatory=$false,HelpMessage="Indicates that the body is HTML rather than plain text.")][Switch]$BodyAsHtml
+        [Parameter(Mandatory=$false,HelpMessage="Indicates that the body is HTML rather than plain text.")][Switch]$BodyAsHtml,
+        [Parameter(Mandatory=$false,HelpMessage="Allows Credential with UseSsl even when the session has replaced certificate checking with a ServerCertificateValidationCallback.")][Switch]$AllowCustomCertificateValidation
     )
     # Determine if a credential was supplied without encryption
     If ($PSBoundParameters.ContainsKey("Credential") -And $UseSsl -eq $false) {
         # Credential without encryption; refuse, so a password is never sent in clear text
         throw [System.ArgumentException]::new("Send-OZOMail sends a credential only over an encrypted connection; add -UseSsl.","Credential")
+    }
+    # Determine if STARTTLS is requested while the session has replaced certificate checking; SmtpClient then trusts whatever the callback accepts
+    If ($UseSsl -eq $true -And $null -ne [System.Net.ServicePointManager]::ServerCertificateValidationCallback) {
+        # Determine if a credential would be sent without the caller accepting the custom check
+        If ($PSBoundParameters.ContainsKey("Credential") -And $AllowCustomCertificateValidation -eq $false) {
+            # Credential at risk; refuse before connecting, leaving the session's callback as it is
+            throw [System.InvalidOperationException]::new("Send-OZOMail won't send a credential while [System.Net.ServicePointManager]::ServerCertificateValidationCallback replaces certificate checking in this session; it may accept any certificate. Remove the callback, or add -AllowCustomCertificateValidation if you trust what it checks.")
+        }
+        # Warn that certificate checking is not the system's own
+        Write-Warning -Message "The session's ServerCertificateValidationCallback replaces certificate checking, so STARTTLS trusts whatever it accepts; the connection may not be protected against interception."
     }
     # Determine if implicit TLS was probably intended
     If ($UseSsl -eq $true -And $Port -eq 465) {
@@ -628,6 +641,11 @@ Function Send-OZOMail {
         $ozoSMTP = New-Object Net.Mail.SmtpClient($MailServer,$Port)
         # Use STARTTLS if requested
         $ozoSMTP.EnableSsl = ($UseSsl -eq $true)
+        # Determine if the port is 465, where a server usually waits for implicit TLS and the default 100-second timeout would only delay the failure
+        If ($Port -eq 465) {
+            # Port 465; fail within 15 seconds instead
+            $ozoSMTP.Timeout = 15000
+        }
         # Determine if a credential was supplied
         If ($PSBoundParameters.ContainsKey("Credential")) {
             # Credential supplied; hand it to the client, which uses it only after STARTTLS has succeeded

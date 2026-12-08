@@ -11,17 +11,22 @@ workstation, all without breaking any existing caller.
 
 Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
 
-- [~] **M1: Understand the project**: agents know what each function does,
+- [x] **M1: Understand the project**: agents know what each function does,
   who depends on the module, and how it's tested. Onboarding docs written
-  2026-12-04. Plan:
+  2026-12-04; dependents mapped 2026-12-07. Plan:
   [plans/ozo-powershell-module-onboarding-plan-1.md](plans/ozo-powershell-module-onboarding-plan-1.md)
-- [ ] **M2: Initial code review**: Pshelly's findings, grouped must fix /
-  should fix / consider, agreed with the human (plan section B).
-- [ ] **M3: Comments and documentation pass with Commela**: comment-based
-  help and comments in the OZO house style, docs pages and README in step
-  with the code (plan section C).
-- [ ] **M4: Automated test suite**: a Pester suite replacing or extending the
-  smoke-test script, mocking SMTP, network and prompts (plan section D).
+- [x] **M2: Initial code review** (2026-12-07):
+  [REVIEW-2026-12-07.md](REVIEW-2026-12-07.md), agreed with the human (D3)
+  and fixed; PaulBlart's security review
+  ([SECURITY-REVIEW-2026-12-07.md](SECURITY-REVIEW-2026-12-07.md)); D4 done
+  2026-12-07.
+- [x] **M3: Comments and documentation pass with Commela** (2026-12-07):
+  help, docs pages, README, SECURITY.md. Lawra's final check pending.
+- [~] **M4: Automated test suite**: Pester suite (315 tests, 2026-12-07)
+  replaced the smoke script; the live STARTTLS set and Contesta's audit are
+  pending.
+- [ ] **M5: Release 1.9.0**: after the live TLS test, Lawra and Contesta;
+  merge-release, then the human signs and publishes.
 
 ## Plan variants
 

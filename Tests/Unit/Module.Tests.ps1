@@ -16,7 +16,7 @@ BeforeAll {
         "Get-OZOUserInteractive"     = @()
         "Get-OZOYesNo"               = @()
         "New-OZOSecurePassword"      = @("AsSecureString:SwitchParameter:False:False:-2147483648", "CharacterCount:Int16:False:False:0", "RequireEachClass:SwitchParameter:False:False:-2147483648", "SpecialsCount:Int16:False:False:1")
-        "Send-OZOMail"               = @("Attachments:Array:False:False:6", "Bcc:Array:False:False:2", "Body:String:True:False:5", "BodyAsHtml:SwitchParameter:False:False:-2147483648", "Cc:Array:False:False:1", "Credential:PSCredential:False:False:9", "From:String:True:False:3", "MailServer:String:True:False:7", "Port:Int32:False:False:8", "Subject:String:True:False:4", "To:Array:True:False:0", "UseSsl:SwitchParameter:False:False:-2147483648")
+        "Send-OZOMail"               = @("AllowCustomCertificateValidation:SwitchParameter:False:False:-2147483648", "Attachments:Array:False:False:6", "Bcc:Array:False:False:2", "Body:String:True:False:5", "BodyAsHtml:SwitchParameter:False:False:-2147483648", "Cc:Array:False:False:1", "Credential:PSCredential:False:False:9", "From:String:True:False:3", "MailServer:String:True:False:7", "Port:Int32:False:False:8", "Subject:String:True:False:4", "To:Array:True:False:0", "UseSsl:SwitchParameter:False:False:-2147483648")
         "Test-OZOLocalAdministrator" = @()
     }
     $script:CommonParameters = [System.Management.Automation.PSCmdlet]::CommonParameters + [System.Management.Automation.PSCmdlet]::OptionalCommonParameters

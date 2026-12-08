@@ -9,3 +9,6 @@
 | `../../OZOTaskScheduler-PowerShell-Module/agents-documentation/` | 2026-12-04 | House style for agent docs, Pester layout and the OZO comment style | Current |
 | `~/.claude/skills/handoff/SKILL.md` | 2026-12-04 | Layout and rules for these files | Current |
 | [PSScriptAnalyzer rules](https://learn.microsoft.com/powershell/utility-modules/psscriptanalyzer/) | Not fetched (cited for reference) | Meanings of the rules `Invoke-ScriptAnalyzer` reported on 2026-12-04 | To read in M2 |
+| `pwsh -?` (7.6.10) and `powershell.exe -?` (5.1) | 2026-12-07 | Host parameters, abbreviations and which take a value (Get-OZOUserInteractive) | Current |
+| [SECURITY-REVIEW-2026-12-07.md](SECURITY-REVIEW-2026-12-07.md) | 2026-12-07 | PaulBlart's review of the mail and password features | Current |
+| [../../claude/global-projects/ozo-systems-automation/LICENCE-SWEEP-2026-12-07.md](../../claude/global-projects/ozo-systems-automation/LICENCE-SWEEP-2026-12-07.md) | 2026-12-07 | Licence notice texts and years (2024-2026) | Current |

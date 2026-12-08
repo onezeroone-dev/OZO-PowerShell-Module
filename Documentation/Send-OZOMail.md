@@ -22,6 +22,7 @@ Send-OZOMail
     [[-Credential] <PSCredential>]
     [-UseSsl]
     [-BodyAsHtml]
+    [-AllowCustomCertificateValidation]
     [<CommonParameters>]
 ```
 
@@ -69,6 +70,31 @@ If (-not $Sent) { Write-Warning "The report was not sent." }
 This command sends a message with an attachment to two recipients, with a copy to a third, over a connection encrypted with STARTTLS, and warns if sending fails.
 
 ## Parameters
+
+### -AllowCustomCertificateValidation
+
+Allows `Credential` with `UseSsl` even when the session has replaced certificate checking with `[System.Net.ServicePointManager]::ServerCertificateValidationCallback`. Without this switch, the function refuses to send a credential in that case and throws a `System.InvalidOperationException` before it connects to anything, because a callback such as `{ $true }` accepts any certificate, so an attacker on the network could read the password. Use it only when you know what the callback checks.
+
+#### Parameter properties
+
+| | |
+|---|---|
+| Type: | SwitchParameter |
+| Default value: | False |
+| Supports wildcards: | False |
+| DontShow: | False |
+
+#### Parameter sets
+
+(All)
+
+| | |
+|---|---|
+| Position: | Named |
+| Mandatory: | False |
+| Value from pipeline: | False |
+| Value from pipeline by property name: | False |
+| Value from remaining arguments: | False |
 
 ### -Attachments
 
@@ -391,6 +417,8 @@ The function returns `True` if the server accepted the message and otherwise `Fa
 - The default is an anonymous, unencrypted relay on port 25. Anyone who can watch the network between this computer and the server can read the message, its addresses and its attachments. Use `UseSsl` whenever the server supports STARTTLS.
 - Implicit TLS (SMTPS, usually on port 465) isn't supported, because `System.Net.Mail.SmtpClient` can't use it. With `UseSsl` on port 465, the function writes a warning and tries STARTTLS; use port 587 or 25 instead.
 - `UseSsl` fails closed: if the server doesn't offer STARTTLS, or its certificate isn't trusted, the function sends nothing, writes an error and returns `False`. It never falls back to an unencrypted connection.
+- `System.Net.Mail.SmtpClient` checks the server's certificate with `[System.Net.ServicePointManager]::ServerCertificateValidationCallback` when the session has set one. Some scripts set it to `{ $true }` to accept any certificate, which removes the protection STARTTLS gives. With `UseSsl`, the function then writes a warning; with `Credential` as well, it refuses to send unless you add `AllowCustomCertificateValidation`. It never changes or removes the callback, because the callback belongs to the whole session.
+- On port 465 the SMTP timeout is 15 seconds instead of the default 100, so a server that waits for implicit TLS fails quickly.
 - The credential is never written to any output stream. With the `Verbose` common parameter, the function says which server and port it uses, whether the connection uses STARTTLS and whether it's authenticated, but never the user name or password.
 - Before version 1.9.0, the function always used port 25 without encryption or authentication, and checked the server with `Test-NetConnection`. It now checks the server with a short TCP connection, which keeps the same result: `False` and an error if the server can't be reached.
 
