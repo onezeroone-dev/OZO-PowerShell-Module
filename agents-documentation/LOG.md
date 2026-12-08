@@ -2,6 +2,12 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-08 (after release: unsigned manifest)
+
+- Agents: consultant
+- The human published 1.9.0. The Gallery copy's `OZO.psd1` is unsigned: v1 of the publish tool signed the root settings file instead.
+- The plan is 1.9.1 with every file signed, once OZO-Publish-PowerShell 2.0.0 is ready.
+
 ## 2026-12-08 (release v1.9.0)
 
 - Agents: consultant, Pshelly, Commela, Contesta
