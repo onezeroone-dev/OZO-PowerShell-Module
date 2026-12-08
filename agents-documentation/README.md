@@ -44,6 +44,9 @@ list, so keep it accurate and don't remove past contributors.
 - Commela: comments, help, README and documentation pages (2026-12-07)
 - PaulBlart: security review of 1.9.0 (2026-12-07)
 - Lawra: licensing review (2026-12-07)
+- Linny: built the Postfix test relay for the live STARTTLS tests (2026-12-08)
+- Contesta: test audit and the live TLS release gate (2026-12-08)
+- Pshelly (2026-12-08): fixed the null-credential prompt hang
 
 ## Project handoff rules
 
