@@ -22,17 +22,17 @@
     .PARAMETER Credential
     The relay's SMTP AUTH test account. Prompted for if not given.
     .PARAMETER SshTarget
-    Optional. An SSH destination (for example root@ozo-lab-alma10) for reading the relay's log and mailbox. Without it, the log and mailbox checks are skipped with a reason.
+    Optional. An SSH config alias for the relay's restricted tester key (for example ozo-relay), used to read the relay's clock, its filtered smtpd log and the test mailbox. The key's forced command accepts only "time", "log <epoch>" and "count <token>". Without it, the log and mailbox checks are skipped with a reason; the release gate needs them.
     .PARAMETER MailboxPath
-    Optional. The recipient's mailbox file on the relay, for example /var/spool/mail/ozotest (AlmaLinux) or /var/mail/ozotest (Debian).
+    Optional, kept for compatibility. The recipient's mailbox on the relay, /var/mail/ozotest; the relay's "count" verb reads that fixed mailbox, so the value isn't sent.
     .PARAMETER Output
     Specifies the Pester output verbosity: None, Normal, Detailed or Diagnostic. The default is Detailed.
     .EXAMPLE
-    pwsh -NoProfile -File .\Tests\Invoke-LiveTests.ps1 -MailServer relay.ozo-test.lab -From ozo@ozo-test.lab -To ozotest@ozo-test.lab -SshTarget root@ozo-lab-alma10 -MailboxPath /var/spool/mail/ozotest
+    pwsh -NoProfile -File .\Tests\Invoke-LiveTests.ps1 -MailServer 172.16.1.4 -From ozo@ozo-test.lab -To ozotest@ozo-test.lab -SshTarget ozo-relay -MailboxPath /var/mail/ozotest
     Prompts for the relay's test credential, then runs the live tests in PowerShell 7.
     .EXAMPLE
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-LiveTests.ps1 -MailServer relay.ozo-test.lab -From ozo@ozo-test.lab -To ozotest@ozo-test.lab
-    Runs the live tests in Windows PowerShell 5.1, without the log and mailbox checks.
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-LiveTests.ps1 -MailServer 172.16.1.4 -From ozo@ozo-test.lab -To ozotest@ozo-test.lab -SshTarget ozo-relay -MailboxPath /var/mail/ozotest
+    Prompts for the relay's test credential, then runs the live tests in Windows PowerShell 5.1.
 #>
 
 # Parameters

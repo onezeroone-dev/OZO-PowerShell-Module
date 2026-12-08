@@ -29,6 +29,18 @@ PSScriptAnalyzer 0 findings. An opt-in live test set
 is written but not run; the relay spec is in
 [KNOWLEDGE.md](KNOWLEDGE.md), "Live TLS test relay".
 
+**Relay built and dry run (2026-12-08):** Linny built the Postfix relay on
+the Debian lab VM (172.16.1.4) with a restricted tester key (verbs `time`,
+`log`, `count`; the real password never reaches the tester). Pshelly's dry
+run from the workstation (no certificate imported) **found a real bug**:
+an untrusted certificate made `Send-OZOMail` throw
+`AuthenticationException` instead of returning False; fixed
+(`OZO.psm1:669`) with a unit test that fails on the old code. **316
+passed, 1 skipped** in both editions. The dry run also verified that
+SmtpClient honours a session certificate callback in 5.1 as well as 7
+(PaulBlart's M1 premise), and that no AUTH or canary credential reaches
+the bait ports (2525, 2526) in either edition.
+
 ## Blocker
 
 The live STARTTLS test (a release gate, D4) needs the OZO Linux Lab, which

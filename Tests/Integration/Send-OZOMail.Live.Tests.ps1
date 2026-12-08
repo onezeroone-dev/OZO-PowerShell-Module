@@ -2,7 +2,7 @@
     .SYNOPSIS
     Opt-in live tests: Send-OZOMail against a real Postfix relay.
     .DESCRIPTION
-    Run through Tests\Invoke-LiveTests.ps1, never Invoke-UnitTests.ps1. Without a MailServer (for example when Invoke-Pester is run on the whole Tests folder), every test is skipped. The relay's setup is in agents-documentation/KNOWLEDGE.md ("Live TLS test relay"). The tests that must not send AUTH all run before the tests that do, and every log check reads the relay's log from a start time taken from the relay's own clock, so clock skew can't hide a line.
+    Run through Tests\Invoke-LiveTests.ps1, never Invoke-UnitTests.ps1. Without a MailServer (for example when Invoke-Pester is run on the whole Tests folder), every test is skipped. The relay's setup is in agents-documentation/KNOWLEDGE.md ("Live TLS test relay"). SSH uses the relay's restricted tester key, whose forced command accepts only "time", "log <epoch>" and "count <token>"; the mailbox is fixed on the relay, so MailboxPath is kept only for compatibility. The tests that must not send AUTH all run before the tests that do, and every log check reads the relay's log from a start time taken from the relay's own clock, so clock skew can't hide a line.
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute("PSReviewUnusedParameter", "", Justification = "Pester container data, read inside the BeforeDiscovery and BeforeAll script blocks, which the rule can't see.")]
 Param (
@@ -48,12 +48,12 @@ BeforeAll {
     Function Get-OZORelayTime {
         # Return the relay's own clock as Unix seconds, or 0 without SSH
         If ([String]::IsNullOrEmpty($script:Live.SshTarget)) { return 0 }
-        return [Int64](Invoke-OZORelayCommand -Command "date +%s").Trim()
+        return [Int64](Invoke-OZORelayCommand -Command "time").Trim()
     }
     Function Get-OZORelayLog {
-        # Return the relay's journal since the given relay time, one second earlier to be safe
+        # Return the relay's filtered smtpd log since the given relay time, one second earlier to be safe: full lines for the plain and untrusted ports, only sasl_method= and sasl_username= lines for the trusted port
         Param ([Parameter(Mandatory = $true)][Int64]$Since)
-        return (Invoke-OZORelayCommand -Command "journalctl --no-pager -q --since @$($Since - 1)")
+        return (Invoke-OZORelayCommand -Command "log $($Since - 1)")
     }
     Function Get-OZOLiveMessage {
         # Return the arguments for one test message, with a unique subject token
@@ -61,11 +61,11 @@ BeforeAll {
         return @{ To = $script:Live.To; From = $script:Live.From; Subject = "OZO live test $Token"; Body = "OZO live test $Token"; MailServer = $script:Live.MailServer; Port = $Port }
     }
     Function Test-OZOMailboxToken {
-        # Return True if the token reaches the recipient's mailbox within 15 seconds
-        Param ([Parameter(Mandatory = $true)][String]$Token)
+        # Return True if the token reaches the recipient's mailbox within 15 seconds; the relay's "count" verb reads its fixed test mailbox and accepts only 32 lowercase hex characters
+        Param ([Parameter(Mandatory = $true)][ValidatePattern('^[0-9a-f]{32}$')][String]$Token)
         For ($Attempt = 0; $Attempt -lt 15; $Attempt++) {
             # Determine if the token is in the mailbox yet
-            If ((Invoke-OZORelayCommand -Command "grep -c '$Token' '$($script:Live.MailboxPath)' || true").Trim() -ne "0") { return $true }
+            If ((Invoke-OZORelayCommand -Command "count $Token").Trim() -ne "0") { return $true }
             Start-Sleep -Seconds 1
         }
         return $false
@@ -145,8 +145,8 @@ Describe "Send-OZOMail against a live Postfix relay" -Tag "Live" -Skip:$script:N
             $Arguments = Get-OZOLiveMessage -Port $script:Live.TrustedPort -Token $script:Token
             Send-OZOMail @Arguments -UseSsl | Should -BeTrue
             # Determine if the mailbox can be read
-            If ([String]::IsNullOrEmpty($script:Live.SshTarget) -or [String]::IsNullOrEmpty($script:Live.MailboxPath)) {
-                Set-ItResult -Skipped -Because "no SshTarget or MailboxPath, so delivery to the mailbox can't be checked"
+            If ([String]::IsNullOrEmpty($script:Live.SshTarget)) {
+                Set-ItResult -Skipped -Because "no SshTarget, so delivery to the mailbox can't be checked"
                 return
             }
             Test-OZOMailboxToken -Token $script:Token | Should -BeTrue
@@ -162,10 +162,7 @@ Describe "Send-OZOMail against a live Postfix relay" -Tag "Live" -Skip:$script:N
             # Positive control for the log checks above: this AUTH must show up
             $Log = Get-OZORelayLog -Since $script:Since
             $Log | Should -Match ("sasl_username=" + [Regex]::Escape($script:Live.Credential.UserName))
-            # Determine if the mailbox can be read
-            If ([String]::IsNullOrEmpty($script:Live.MailboxPath) -eq $false) {
-                Test-OZOMailboxToken -Token $script:Token | Should -BeTrue
-            }
+            Test-OZOMailboxToken -Token $script:Token | Should -BeTrue
         }
     }
 

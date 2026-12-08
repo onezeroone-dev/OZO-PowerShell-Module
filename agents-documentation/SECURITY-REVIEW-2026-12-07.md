@@ -12,7 +12,9 @@ documented and SECURITY.md exists (L1). Read-only review of
   Many 5.1 admin scripts set it to `{$true}` for self-signed appliances; any
   loaded module can too. An on-path attacker then gets the SMTP AUTH
   exchange (LOGIN = base64 password, often a domain account). Verified PS 7's
-  System.Net.Mail.dll references the callback; 5.1 from memory. Revocation
+  System.Net.Mail.dll references the callback; 5.1 from memory. **Confirmed
+  live on both editions 2026-12-08** (Pshelly's dry run against the lab
+  relay: with `{ $true }` set, the untrusted port delivered). Revocation
   checking is off by default (low). Fix options: warn when the callback is
   set and `-UseSsl` is used; stronger, refuse with `-Credential` unless an
   explicit opt-in. Don't null the callback (process-wide, races).

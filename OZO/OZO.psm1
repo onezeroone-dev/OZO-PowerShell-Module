@@ -666,6 +666,10 @@ Function Send-OZOMail {
             # Failure; report the invalid SMTP operation and return
             Write-Error -ErrorRecord $_
             return $false
+        } Catch [System.Security.Authentication.AuthenticationException] {
+            # Failure; STARTTLS failed, for example because the server's certificate isn't trusted, so nothing was sent; report it and return
+            Write-Error -ErrorRecord $_
+            return $false
         }
     } Finally {
         # Dispose of the SMTP client and message, including any attachments

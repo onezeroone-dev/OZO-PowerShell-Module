@@ -42,7 +42,7 @@ class OZOFakeRandomNumberGenerator : System.Security.Cryptography.RandomNumberGe
 class OZOFakeSmtpClient {
     [String]$HostName
     [Int32]$Port
-    # None, Smtp, InvalidOperation or IO: the exception Send throws, if any
+    # None, Smtp, InvalidOperation, Authentication or IO: the exception Send throws, if any
     [String]$Failure = "None"
     [Boolean]$Disposed = $false
     # Set by the module, as on a real SmtpClient
@@ -74,6 +74,7 @@ class OZOFakeSmtpClient {
         Switch ($this.Failure) {
             "Smtp" { throw [System.Net.Mail.SmtpException]::new("Simulated SMTP failure.") }
             "InvalidOperation" { throw [System.InvalidOperationException]::new("Simulated invalid operation.") }
+            "Authentication" { throw [System.Security.Authentication.AuthenticationException]::new("Simulated untrusted certificate.") }
             "IO" { throw [System.IO.IOException]::new("Simulated I/O failure.") }
         }
     }
@@ -97,7 +98,7 @@ Function New-OZOFakeSmtpClient {
     Param (
         [Parameter(Mandatory = $true)][String]$HostName,
         [Parameter(Mandatory = $true)][Int32]$Port,
-        [Parameter(Mandatory = $false)][ValidateSet("None", "Smtp", "InvalidOperation", "IO")][String]$Failure = "None"
+        [Parameter(Mandatory = $false)][ValidateSet("None", "Smtp", "InvalidOperation", "Authentication", "IO")][String]$Failure = "None"
     )
     return [OZOFakeSmtpClient]::new($HostName, $Port, $Failure)
 }

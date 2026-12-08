@@ -186,6 +186,8 @@ Describe "Send-OZOMail" {
         It "returns False and writes the error for a <Failure> failure, and disposes of the client" -ForEach @(
             @{ Failure = "Smtp"; ExceptionType = [System.Net.Mail.SmtpException] }
             @{ Failure = "InvalidOperation"; ExceptionType = [System.InvalidOperationException] }
+            # An untrusted certificate during STARTTLS: SmtpClient throws AuthenticationException on 5.1 and 7 (found by the live test against the relay's port 2526, 2026-12-08)
+            @{ Failure = "Authentication"; ExceptionType = [System.Security.Authentication.AuthenticationException] }
         ) {
             $script:SmtpFailure = $Failure
             $Errors = $null

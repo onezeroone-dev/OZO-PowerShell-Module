@@ -25,84 +25,74 @@ Labels: **Verified** (observed or tested, with evidence) · **Inferred**
   (2026-12-07): no findings. Also `Test-ModuleManifest .\OZO\OZO.psd1`.
 - **Tooling on the workstation:** Pester 6.2.0 and 3.4.0 (the 5.1 inbox
   copy), PSScriptAnalyzer 1.25.0. **Verified** (2026-12-04).
-- **Live TLS tests (opt-in, a 1.9.0 release gate, D4):** never run by
-  `Invoke-UnitTests.ps1` (it runs only `Tests\Unit`). From the repository
-  root, in both editions, against the relay below:
-  `pwsh -NoProfile -File .\Tests\Invoke-LiveTests.ps1 -MailServer <relay name in its certificate> -From ozo@ozo-test.lab -To ozotest@ozo-test.lab -SshTarget root@<relay VM> -MailboxPath <mailbox file>`
+- **Live TLS tests (opt-in, a 1.9.0 release gate, D4 and D5):** never run
+  by `Invoke-UnitTests.ps1` (it runs only `Tests\Unit`). Run from the **OZO
+  AD Lab Windows 11 client** (D5), from the repository root, in both
+  editions:
+  `pwsh -NoProfile -File .\Tests\Invoke-LiveTests.ps1 -MailServer 172.16.1.4 -From ozo@ozo-test.lab -To ozotest@ozo-test.lab -SshTarget ozo-relay -MailboxPath /var/mail/ozotest`
   and the same with
   `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-LiveTests.ps1 ...`.
-  It prompts for the relay's SMTP AUTH test account (never stored in the
-  repo); `-PlainPort` 2525, `-UntrustedPort` 2526 and `-TrustedPort` 587 are
-  the defaults. Without `-SshTarget`/`-MailboxPath`, the log and mailbox
-  checks skip with a reason, and **the release gate needs them, so pass
-  both**. Run without a relay (`Invoke-Pester .\Tests\Integration`), every
-  test skips. **Not yet run** (written 2026-12-07; waiting for the relay).
+  It prompts for the relay's SMTP AUTH account `ozosmtp` (never stored in a
+  repo); `-PlainPort` 2525, `-UntrustedPort` 2526 and `-TrustedPort` 587
+  are the defaults. Without `-SshTarget`, the log and mailbox checks skip
+  with a reason, and **the release gate needs them**. `-MailboxPath` is
+  kept for compatibility only: the relay's `count` verb reads its fixed
+  mailbox. Run without a relay (`Invoke-Pester .\Tests\Integration`), every
+  test skips. **Full run not done yet**; see the lab doc for what has been
+  checked.
 
 ## Live TLS test relay (for `Tests\Invoke-LiveTests.ps1`)
 
-What Linny builds on an OZO Linux Lab VM (AlmaLinux 10 or Debian 13).
-Written by Pshelly 2026-12-07; **not built or verified yet**.
+Built by Linny on the OZO Linux Lab Debian 13 VM, 2026-12-08. **The lab doc
+is the source of truth:** `~/Git/Orchestrator/claude/labs/ozo-linux-lab.md`,
+"OZO test SMTP relay" (ports, files, CA, logging, tester key, build script,
+checks). What this repo's tests rely on:
 
-- **One Postfix, three smtpd services in `master.cf`**, each with its own
-  `syslog_name` so the log says which one answered:
-  - **2525, no STARTTLS, AUTH offered in clear (bait):**
-    `-o syslog_name=postfix-plain -o smtpd_tls_security_level=none
-    -o smtpd_sasl_auth_enable=yes -o smtpd_tls_auth_only=no`.
-    If Send-OZOMail ever skipped STARTTLS, it would see AUTH and send the
-    credential, and the log would show it.
-  - **2526, STARTTLS with a self-signed certificate** (not trusted by the
-    Windows test machine): `-o syslog_name=postfix-untrusted
-    -o smtpd_tls_security_level=may -o smtpd_tls_cert_file=<self-signed>
-    -o smtpd_tls_key_file=<key> -o smtpd_sasl_auth_enable=yes
-    -o smtpd_tls_auth_only=yes`.
-  - **587, STARTTLS required, certificate from a lab CA** whose root the
-    Windows test machine trusts: `-o syslog_name=postfix-trusted
-    -o smtpd_tls_security_level=encrypt -o smtpd_sasl_auth_enable=yes
-    -o smtpd_tls_auth_only=yes`. The certificate's SAN must contain the
-    exact name passed as `-MailServer` (a DNS name, or the VM's IP as an IP
-    SAN if Windows can't resolve it).
-- **SASL:** Dovecot SASL (`smtpd_sasl_type = dovecot`) offering
-  `auth_mechanisms = plain login`. `System.Net.Mail.SmtpClient` uses
-  **LOGIN** (also NTLM and Negotiate, which the relay should not offer);
-  it doesn't do PLAIN (**inferred** from the .NET source; the live test
-  will show it). One test account (for example `ozosmtp`) whose password
-  is given to the tester out of band, never in a repo.
-- **Delivery stays inside the relay:** `mydestination` includes the test
-  domain `ozo-test.lab`; a local user `ozotest` receives into an mbox
-  (`/var/spool/mail/ozotest` on AlmaLinux, `/var/mail/ozotest` on Debian);
-  `relayhost` empty and `default_transport = error:no outbound mail from
-  the OZO test relay`, so nothing can leave. `mynetworks` includes the OZO
-  Lab NAT subnet so unauthenticated mail to `ozo-test.lab` is accepted on
-  all three ports; `smtpd_recipient_restrictions = permit_mynetworks,
-  permit_sasl_authenticated, reject_unauth_destination`.
-- **Logging every SMTP command from the test machine (how "no AUTH sent" is
-  checked):** `debug_peer_list = <Windows test machine's IP>` and
-  `debug_peer_level = 2`. smtpd then logs each client command as
-  `postfix-plain/smtpd[pid]: < host[ip]: EHLO ...`, `< ...: STARTTLS`,
-  `< ...: AUTH LOGIN`. The test reads `journalctl --no-pager -q --since
-  @<relay time>` over SSH (start time from the relay's own `date +%s`, so
-  clock skew can't hide a line) and requires, for its window: an `EHLO`
-  line (proves the window caught the connection), **no `< ...: AUTH`
-  line**, no canary user name or its base64, and no `sasl_username=`. The
-  trusted-port test is the positive control: its window must contain
-  `sasl_username=<test account>`. By hand:
-  `journalctl --since "-5min" | grep -E 'postfix-(plain|untrusted)/smtpd.*(< .*: AUTH|sasl_username)'`
-  must print nothing after a run.
-- **Access:** SSH from the Windows test machine as root with the agents'
-  key (`agents-lab-vms_ed25519`); `journalctl` and the mailbox readable;
-  firewall open for 2525, 2526 and 587 from the OZO Lab NAT subnet.
-- **Windows side:** import the lab CA's root certificate (only that root)
-  into the test user's `Cert:\CurrentUser\Root` (Windows shows a
-  confirmation dialog) or `Cert:\LocalMachine\Root` (elevated). Don't
-  trust the 2526 self-signed certificate. Remove the CA again when the
-  tests are done, if the human prefers.
-- **What each port proves:** 2525 + `-UseSsl` returns False with an
+- **Address:** `-MailServer 172.16.1.4`. `relay.ozo-test.lab` doesn't
+  resolve on Windows (the AD lab client resolves through the DC). The 587
+  certificate's SAN has `IP:172.16.1.4` and `DNS:relay.ozo-test.lab`.
+- **Ports:** 2525 `postfix-plain` (no STARTTLS, AUTH offered in clear as
+  bait); 2526 `postfix-untrusted` (STARTTLS, self-signed, AUTH only after
+  TLS); 587 `postfix-trusted` (STARTTLS required, lab-CA certificate, AUTH
+  only after TLS).
+- **SSH: the restricted `ozo-relay-tester` key, never `agents-lab-vms`.**
+  An SSH config alias `ozo-relay` points at it; its forced command accepts
+  only three verbs, and the tests send only these:
+  - `time`: the relay's epoch, the start of each test's log window (so
+    clock skew can't hide a line);
+  - `log <epoch>`: the smtpd journal since then: full lines for
+    `postfix-plain` and `postfix-untrusted`, but only `sasl_method=` and
+    `sasl_username=` lines for `postfix-trusted` (the raw 587 debug log
+    holds the real password's base64 and never leaves the VM);
+  - `count <32 lowercase hex token>`: `grep -c` in `/var/mail/ozotest`
+    (always exit 0).
+  Anything else exits 1, and the test helper throws on any non-zero exit,
+  so a check can't pass on empty output.
+- **How "no AUTH sent" is checked:** `debug_peer_list` covers
+  172.16.1.0/24, so smtpd logs every client command
+  (`postfix-plain/smtpd[pid]: < host[ip]: EHLO ...`). For 2525 the window
+  must contain an `EHLO` line and no `< ...: AUTH` line, nor the canary user
+  name or its base64; for 2526 a `STARTTLS` line and no canary and no
+  `sasl_username=`. The 587 credential test is the positive control: its
+  window must contain `sasl_username=ozosmtp`. Don't run
+  `/root/ozo-relay-verify.sh` during a test run: its canary AUTH on 2526
+  would land in a window.
+- **Windows side:** the lab CA root only, in the AD lab client's
+  `Cert:\LocalMachine\Root` (D5). Never trust the 2526 certificate; never
+  import the CA on the workstation.
+- **Linny's departures from the original spec, accepted by the consultant:**
+  no relaying at all (`mynetworks = 127.0.0.0/8`, `smtpd_relay_restrictions
+  = reject_unauth_destination`; mail to `ozo-test.lab` is accepted
+  unauthenticated on all three ports, and `error:` transports are a second
+  wall); the CA is name-constrained to `ozo-test.lab` and
+  `172.16.1.4/32`, and its private key was shredded after signing; SASL is
+  Dovecot with a `passwd-file`, so `ozosmtp` isn't a system account.
+- **What each port proves:** 2525 with `-UseSsl` returns False with an
   SmtpException and no AUTH; 2526 returns False (untrusted certificate),
   with no AUTH; 587 delivers, with and without `-Credential`; a session
   callback of `{ $true }` makes 2526 deliver without a credential (proves
-  SmtpClient honours the callback in that edition, which PaulBlart
-  verified only for 7) and makes `-Credential` throw before connecting.
-
+  SmtpClient honours the callback in that edition) and makes `-Credential`
+  throw before connecting.
 ## Architecture and key facts
 - One script module, `OZO/OZO.psm1`, with manifest `OZO/OZO.psd1`:
   version 1.8.0, `PowerShellVersion = '5.1'`, no `RequiredModules`, an
