@@ -48,12 +48,19 @@ the human is rebuilding (2026-12-07).
 
 ## Next steps
 
-1. **Live TLS run (release gate, D4/D5):** Contesta was running it from the
-   OZO AD Lab client at the end of the 2026-12-08 session (relay on the
-   Debian lab VM 172.16.1.4; CA root in the client's LocalMachine\Root;
-   tester key in the client's `.ssh`; see KNOWLEDGE.md "Live TLS test
-   relay" and `claude/labs/ozo-ad-lab.md`). If her verdict isn't recorded
-   in LOG.md or STATUS, ask the human, then rerun it.
+1. **Pshelly: fix a Windows PowerShell 5.1 hang (blocks release).** The
+   live TLS gate PASSED on 2026-12-08 (Contesta, from the AD lab client: 9/9
+   on 5.1 and 7, exit 0). But on 5.1, binding `$null` to
+   `[ValidateNotNull()][PSCredential]` opens a credential prompt that never
+   returns, even under `-NonInteractive`: `Send-OZOMail -Credential $null`
+   (`OZO.psm1:577`) hangs, and so does the unit test "rejects a null
+   credential" (`Tests/Unit/Send-OZOMail.Tests.ps1:292-294`) headless. One
+   fix: drop `[ValidateNotNull()]` and reject `$null` in the body, keeping
+   the error type; add a test that fails on the old code under 5.1. Also:
+   `Tests/Unit/Module.Tests.ps1:174` `Out-String` needs `-Width` (6 help
+   tests fail in a narrow host); optional: a per-test marker for the live
+   log window (`Send-OZOMail.Live.Tests.ps1:56`). Then rerun the unit
+   suite on the AD lab client under 5.1 (Contesta).
 2. **Commela** checks the new `-AllowCustomCertificateValidation` section
    and Notes in `Documentation/Send-OZOMail.md` (help edits need a test
    run). **Lawra's final check** of the notices and credits; Commela's open

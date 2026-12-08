@@ -2,6 +2,15 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-08
+
+- Agents: consultant, Linny, Pshelly, Contesta
+- Linny built the Postfix test relay (restricted tester key, filtered log).
+  Pshelly's dry run found and fixed an AuthenticationException bug.
+- Contesta: live TLS gate Green and sound (9/9 on 5.1 and 7 from the AD
+  lab client); the unit suite on the client found a 5.1 null-credential
+  prompt hang (blocks release) and a width-fragile help test.
+
 ## 2026-12-07
 
 - Agents: consultant, Pshelly, Commela, PaulBlart, Lawra
