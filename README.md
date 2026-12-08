@@ -88,9 +88,9 @@ Copyright (C) 2024-2026 Andy Lievertz.
 This module is free software, released under the [GNU General Public License, version 2 only (GPL-2.0-only)](LICENSE). It comes with no warranty, to the extent permitted by law; see sections 11 and 12 of the licence.
 
 ## Trademarks
-Microsoft, Windows and PowerShell are trademarks of the Microsoft group of companies. Claude and Claude Code are trademarks of Anthropic. GitHub and GitHub Copilot are trademarks of GitHub, Inc. This project isn't affiliated with, sponsored by or endorsed by any of these organisations; their names are used only to identify the software that the module works with or was built with.
+Microsoft, Active Directory, PowerShell, Visual Studio Code and Windows are trademarks of the Microsoft group of companies. Claude and Claude Code are trademarks of Anthropic. GitHub and GitHub Copilot are trademarks of GitHub, Inc. This project isn't affiliated with, sponsored by or endorsed by any of these organisations; their names are used only to identify the software that the module works with or was built with.
 
 ## Acknowledgements
-The maintainer wrote versions 1.0.0 to 1.8.0 of this module. GitHub Copilot, an AI assistant using the Copilot SDK in VS Code, collaborated on the code reviews, bug fixes, secure password generation and documentation improvements in version 1.8.0.
+The maintainer wrote versions 1.0.0 to 1.8.0 of this module. GitHub Copilot, an AI assistant using the Copilot SDK in Visual Studio Code, collaborated on the code reviews, bug fixes, secure password generation and documentation improvements in version 1.8.0.
 
 Version 1.9.0 was developed with Claude (Anthropic) through Claude Code, working as a consultant alongside the agents Pshelly (PowerShell review, tests and the 1.9.0 code changes), Commela (comments and documentation), PaulBlart (security review), Lawra (licensing review), Linny (the mail relay for the live encryption tests) and Contesta (test audit and the live encryption tests). The consultant and the agents are Claude, run with different instructions. The maintainer directed and reviewed all of this work and remains responsible for it.

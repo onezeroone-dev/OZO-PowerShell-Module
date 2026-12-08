@@ -188,7 +188,7 @@ When you use the `AsSecureString` parameter, the function returns a read-only `S
 ## Notes
 
 - Without `RequireEachClass`, a password can lack a character class. For example, about 6 percent of 16-character passwords with no special characters have no digit.
-- With `RequireEachClass`, a password that lacks a class is discarded and generated again, so every acceptable password stays equally likely. The password then meets the Active Directory password complexity rule.
+- With `RequireEachClass`, a password that lacks a class is discarded and generated again, so every acceptable password stays equally likely. The password then meets the character requirement of the Active Directory password complexity rule (three of its five character categories). That rule also rejects a password that contains the user's account name or full name, and the minimum length is a separate policy, so choose `CharacterCount` to match your domain's policy.
 - If `SpecialsCount` is greater than `CharacterCount`, or `RequireEachClass` leaves fewer than three other characters, the function throws a `System.ArgumentOutOfRangeException`.
 - `RequireEachClass` and `AsSecureString` were added in version 1.9.0.
 

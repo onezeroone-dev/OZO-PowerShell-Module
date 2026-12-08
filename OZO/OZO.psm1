@@ -398,7 +398,7 @@ Function New-OZOSecurePassword {
         .LINK
         https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/New-OZOSecurePassword.md
         .NOTES
-        Without RequireEachClass, a password can lack a character class: about 6 percent of 16-character passwords with no special characters have no digit. With RequireEachClass, a password that lacks a class is discarded and generated again, so every acceptable password stays equally likely; the password then meets the Active Directory complexity rule. If SpecialsCount is greater than CharacterCount, or RequireEachClass leaves fewer than three other characters, the function throws a System.ArgumentOutOfRangeException.
+        Without RequireEachClass, a password can lack a character class: about 6 percent of 16-character passwords with no special characters have no digit. With RequireEachClass, a password that lacks a class is discarded and generated again, so every acceptable password stays equally likely; the password then meets the character requirement of the Active Directory password complexity rule (three of its five character categories), but that rule also rejects a password containing the user's account name or full name, and the minimum length is a separate policy. If SpecialsCount is greater than CharacterCount, or RequireEachClass leaves fewer than three other characters, the function throws a System.ArgumentOutOfRangeException.
     #>
 
     # Suppress the ShouldProcess warning; the function returns a new password and changes no system state
