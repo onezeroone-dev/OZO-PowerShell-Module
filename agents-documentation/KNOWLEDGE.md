@@ -15,7 +15,7 @@ Labels: **Verified** (observed or tested, with evidence) · **Inferred**
   everything external and never send mail (fake SmtpClient plus the
   unresolvable `smtp.ozo-test.invalid`). **Verified** (2026-12-08,
   Contesta's official run): 319 passed, 0 failed, 1 skipped, exit 0, on
-  pwsh 7.6.10 and 5.1.26100; on the AD lab client over PowerShell Direct
+  pwsh 7.6.10 and 5.1.26100 (1.9.1, 2026-12-08: 321 passed, 1 skipped); on the AD lab client over PowerShell Direct
   307 passed, 13 skipped (12 `Get-OZOUserInteractive` child-session cases
   need a user-interactive parent), exit 0 in both editions, no hang. `Tests/ozo-tests.ps1` was retired (D3).
 - **Help edits need a test run.** `Tests/Unit/Module.Tests.ps1` reads the
@@ -99,7 +99,7 @@ checks). What this repo's tests rely on:
   throw before connecting.
 ## Architecture and key facts
 - One script module, `OZO/OZO.psm1`, with manifest `OZO/OZO.psd1`:
-  version 1.9.0 on the branch (1.8.0 on the Gallery), `PowerShellVersion = '5.1'`, no `RequiredModules`, an
+  version 1.9.1 on `development` (1.9.0 on the Gallery, with an unsigned manifest), `PowerShellVersion = '5.1'`, no `RequiredModules`, an
   explicit `FunctionsToExport` list of 10 functions matching the
   `Export-ModuleMember` call. **Verified** (read 2026-12-04).
 - `Get-OZOSecureRandomIndex` is a helper for `New-OZOSecurePassword` but is

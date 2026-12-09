@@ -2,6 +2,19 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-08 (after release: unsigned manifest)
+
+- Agents: consultant
+- The human published 1.9.0. The Gallery copy's `OZO.psd1` is unsigned: v1 of the publish tool signed the root settings file instead.
+- The plan is 1.9.1 with every file signed, once OZO-Publish-PowerShell 2.0.0 is ready.
+
+## 2026-12-08 (release v1.9.0)
+
+- Agents: consultant, Pshelly, Commela, Contesta
+- Empty-credential refusal, whoami full path, Copilot credit (the human's answers); Contesta Green and sound, 321 passed
+- Merged PR #13 (68d16ed); released https://github.com/onezeroone-dev/OZO-PowerShell-Module/releases/tag/v1.9.0
+- Repo moved to `development`; Gallery publish is the human's next step
+
 ## 2026-12-08 (release gates)
 
 - Agents: consultant, Pshelly, Commela, Lawra, Contesta
