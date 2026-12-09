@@ -6,7 +6,7 @@
     # Script module or binary module file associated with this manifest.
     RootModule = 'OZO.psm1'
     # Version number of this module.
-    ModuleVersion = '1.9.0'
+    ModuleVersion = '1.9.1'
     # Supported PSEditions
     CompatiblePSEditions = @('Desktop','Core')
     # ID used to uniquely identify this module
