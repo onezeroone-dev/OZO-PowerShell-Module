@@ -2,6 +2,13 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-08 (release v1.9.1)
+
+- Agents: consultant, Contesta
+- 1.9.1 prepared: version bump, CHANGELOG, F1 test fix (whoami exit code and Everyone row), Verified-Upgrade pins 1.9.0's unsigned `OZO.psd1` (SHA-256 6E8CCD72...663E = tag blob 9025063a = Gallery copy), `.gitattributes` export-ignore.
+- Contesta: Green and sound, 321 passed, 1 skipped, exit 0 in pwsh 7.6.10 and 5.1. New mutants W0 to W8 (whoami oracle broken in 8 ways: missing exe, Git's whoami, empty, list format, no header, exit 1, empty+exit 1, Everyone removed): all killed. Controls C1, C2 (old test without the new asserts) survived, as expected. F1 (returns True) killed, F2 (returns False) survives unelevated (equivalent there), F3 (membership instead of token) killed.
+- The human turned on immutable releases in all seven module repos (verified with `gh api`). PR #14 squash-merged as 10ea0d4; released https://github.com/onezeroone-dev/OZO-PowerShell-Module/releases/tag/v1.9.1. Next: the human publishes with OZO-Publish-PowerShell 2.0.0.
+
 ## 2026-12-08 (after release: unsigned manifest)
 
 - Agents: consultant

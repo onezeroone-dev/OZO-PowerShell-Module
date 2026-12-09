@@ -2,6 +2,11 @@
 
 Last handoff: 2026-12-08
 
+**Latest release: v1.9.1** (2026-12-08, PR #14, squash commit 10ea0d4,
+https://github.com/onezeroone-dev/OZO-PowerShell-Module/releases/tag/v1.9.1).
+Not on the Gallery yet: the human publishes it with OZO-Publish-PowerShell
+2.0.0 next. The text below predates it.
+
 OZO **1.9.0 is merged and released on GitHub** (2026-12-08: PR #13, squash
 commit 68d16ed, https://github.com/onezeroone-dev/OZO-PowerShell-Module/releases/tag/v1.9.0).
 The repo now works on `development` (rebuilt from `main`; the old feature
