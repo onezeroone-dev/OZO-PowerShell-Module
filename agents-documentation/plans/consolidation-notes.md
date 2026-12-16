@@ -174,9 +174,28 @@ for these seven functions are Commela's; she has written them, and
   - **A collection value is returned whole** (`$PSCmdlet.WriteObject($v, $false)`),
     like a class method's `return`, where WSD's function unrolled it. So a
     one-item array stays an array and an empty array isn't `$null`. All of
-    WSD's call sites read scalar properties, so WSD is unaffected; the class
-    callers (AD-Manage-Directory-Objects wraps `GetValue` in `@()` for
-    multi-valued attributes) get exactly what they get today.
+    WSD's call sites read scalar properties, so WSD is unaffected. Assigned
+    to a variable, cast, or passed to a method, it gives what a class
+    method's `return` gives. **But inside `@(...)` it doesn't:** because the
+    function writes the array as one object, `@(Get-OZOPropertyValue ...)`
+    holds one item, the whole array, where `@([C]::GetValue(...))` held its
+    items. The JSON `["x","y"]` then becomes the one value `"x y"` after
+    `| ForEach-Object { [String]$_ }`, and `[]` becomes one empty item
+    instead of none. Unroll it with an extra pair of parentheses,
+    `@((Get-OZOPropertyValue -InputObject $o -Name "A"))`, as
+    OZO-Publish-PowerShell does, or assign first and wrap the variable.
+    **Verified** 2026-12-16 on 5.1 and 7 (Pshelly): `["x","y"]`, `["x"]`,
+    `[]`, a string, `null`, an object and a missing key all match the class
+    method with `@((...))`.
+  - **Don't pass it an object that holds a secret.** Its `-InputObject` is a
+    parameter, so the object's text (every property, as
+    `@{SamAccountName=m; Password=...}`) is in the parameter binding that
+    module logging records (event 4103); a class method binds nothing.
+    AD-Manage-Directory-Objects keeps its `GetValue` method for this reason:
+    its user entries hold passwords. **Verified** 2026-12-16 on 5.1 and 7
+    with `Trace-Command -Name ParameterBinding` (Pshelly). Nested objects
+    show only as `@{...=}` or `System.Object[]`, so a configuration's root
+    doesn't expose its users' passwords, but each user entry does.
   - AD-Active-Users-Report gains null-safety (returns `$null` instead of
     throwing).
   - Calling it from a class method works (tested with a class defined at run
