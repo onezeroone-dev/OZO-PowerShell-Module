@@ -9,6 +9,46 @@
 Set-StrictMode -Version Latest
 
 # FUNCTIONS
+# ConvertTo-OZOQuotedArgument function
+Function ConvertTo-OZOQuotedArgument {
+    <#
+        .SYNOPSIS
+        Quotes a command-line argument so that a Windows program reads it back unchanged.
+        .DESCRIPTION
+        The ConvertTo-OZOQuotedArgument function returns the argument in double quotes, escaped by the rules that CommandLineToArgvW, the Microsoft C runtime and .NET use to split a command line into arguments: the backslashes before a double quote are doubled and the quote is escaped with a backslash, and the backslashes at the end are doubled so they don't escape the closing quote. Other backslashes are left alone. Join the quoted arguments with spaces to build a command line for Invoke-OZOProcess or System.Diagnostics.ProcessStartInfo.
+        .PARAMETER Value
+        Specifies the argument to quote. An empty string is quoted as "". The argument can't contain a NUL character.
+        .EXAMPLE
+        ConvertTo-OZOQuotedArgument -Value 'C:\Program Files\Example\'
+        This command returns "C:\Program Files\Example\\", so the trailing backslash doesn't escape the closing quote.
+        .EXAMPLE
+        'Say "hi"', 'plain' | ConvertTo-OZOQuotedArgument
+        This command returns "Say \"hi\"" and "plain".
+        .INPUTS
+        System.String. You can pipe arguments to this function.
+        .OUTPUTS
+        System.String. The function returns each argument quoted.
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/ConvertTo-OZOQuotedArgument.md
+        .NOTES
+        The quoting suits programs that split their command line by these rules, such as powershell.exe, pwsh.exe and most programs built with Microsoft C or .NET. It doesn't protect an argument from cmd.exe, which gives characters such as & | < > ^ and % their own meanings: never pass the result to cmd.exe /c. Quoting keeps an argument whole, but the program still decides what the argument means; for example, powershell.exe -File reads an argument that starts with a dash as a parameter name.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([String])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the argument to quote. An empty string is quoted as `"`". The argument can't contain a NUL character.",ValueFromPipeline=$true)][AllowEmptyString()][ValidatePattern('^[^\x00]*\z')][String]$Value
+    )
+    # Process each argument supplied through the pipeline
+    Process {
+        # Double the backslashes before each double quote, and escape the quote
+        [String]$Escaped = [Regex]::Replace($Value,'(\\*)"',{ Param($Found) $Found.Groups[1].Value + $Found.Groups[1].Value + '\"' })
+        # Double the backslashes at the very end, so they don't escape the closing quote; \z, because $ also matches before a final newline
+        $Escaped = [Regex]::Replace($Escaped,'(\\+)\z',{ Param($Found) $Found.Groups[1].Value + $Found.Groups[1].Value })
+        # Return the quoted argument
+        ('"' + $Escaped + '"')
+    }
+}
+
 # Get-OZO64BitPowerShell function
 Function Get-OZO64BitPowerShell {
     <#
@@ -95,6 +135,119 @@ Function Get-OZO8601Date {
     }
 }
 
+# Test-OZOWindowsPlatform function; private
+Function Test-OZOWindowsPlatform {
+    <#
+        .SYNOPSIS
+        Tests whether the operating system is Windows. Private: the Windows-only functions call it, and the tests mock it.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([Boolean])] Param ()
+    # Return whether the operating system is Windows
+    return ([System.Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT)
+}
+
+# Get-OZOPlatformError function; private
+Function Get-OZOPlatformError {
+    <#
+        .SYNOPSIS
+        Returns the error record that a Windows-only function throws on another operating system. Private.
+        .PARAMETER CommandName
+        Specifies the name of the function that runs only on Windows.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([System.Management.Automation.ErrorRecord])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the function that runs only on Windows.")][ValidateNotNullOrEmpty()][String]$CommandName
+    )
+    # Return the error record
+    return [System.Management.Automation.ErrorRecord]::new([System.PlatformNotSupportedException]::new($CommandName + " runs only on Windows."),"OZOWindowsOnly",[System.Management.Automation.ErrorCategory]::NotImplemented,$null)
+}
+
+# Test-OZOSidFormat function; private
+Function Test-OZOSidFormat {
+    <#
+        .SYNOPSIS
+        Tests whether text is a security identifier made only of S-1- and digits and hyphens, so that it is safe in a CIM or WMI filter. Private.
+        .PARAMETER Sid
+        Specifies the text to test. It can be empty or $null.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([Boolean])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the text to test.")][AllowNull()][AllowEmptyString()][String]$Sid
+    )
+    # Return whether the whole text is S-1- followed only by digits and hyphens; \A and \z, because $ would also accept a line feed at the end
+    return ($Sid -match '\AS-1-[0-9-]+\z')
+}
+
+# Get-OZODesktopUserSid function
+Function Get-OZODesktopUserSid {
+    <#
+        .SYNOPSIS
+        Gets the security identifiers (SIDs) of the accounts that Windows' own File Explorer runs as in this session.
+        .DESCRIPTION
+        The Get-OZODesktopUserSid function returns the SID of each account that runs Windows' own File Explorer (explorer.exe in the Windows folder) in this process's session, each SID once. An elevated script uses it to find the account signed in to the desktop, which may not be the account running the script. It never guesses: it returns nothing when no File Explorer runs, when the processes can't be listed, or when the owner of any one of them can't be read or isn't a well-formed SID. A program named explorer.exe in another folder is ignored, so it can't pose as the desktop. Each SID is S-1- followed only by digits and hyphens, so it is safe to put in a CIM or WMI filter.
+        .EXAMPLE
+        $Sids = @(Get-OZODesktopUserSid)
+        This command gets the desktop accounts' SIDs as an array. $Sids.Count is 0 when the desktop account is unknown, 1 when it is known, and more than 1 when File Explorer runs as several accounts.
+        .INPUTS
+        None. You can't pipe objects to this function.
+        .OUTPUTS
+        System.String. The function returns each SID.
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Get-OZODesktopUserSid.md
+        .NOTES
+        Windows only; on another operating system the function throws. Wrap the call in @() to count the SIDs safely under Set-StrictMode. It reads the owners with Invoke-CimMethod with WhatIf and Confirm turned off, because it only reads, and a script run with -WhatIf must find the same account as a real run. When File Explorer runs as several accounts, don't pick one: the SID decides whose files an elevated script trusts. The reason for returning nothing is written to the verbose stream.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([String])] Param ()
+    # Determine if the operating system isn't Windows
+    If ((Test-OZOWindowsPlatform) -eq $false) {
+        # Operating system isn't Windows; stop
+        $PSCmdlet.ThrowTerminatingError((Get-OZOPlatformError -CommandName $MyInvocation.MyCommand.Name))
+    }
+    # Set up the list of SIDs
+    $Sids = [System.Collections.Generic.List[String]]::new()
+    # Try to read the owners of this session's File Explorer processes
+    Try {
+        # Get this session's Id and the path of Windows' own File Explorer; the Windows folder comes from Windows, not from an environment variable
+        [Int32]$SessionId = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
+        [String]$ExplorerPath = Join-Path -Path ([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::Windows)) -ChildPath "explorer.exe"
+        # Iterate over this session's explorer.exe processes
+        ForEach ($Explorer in @(Get-CimInstance -ClassName Win32_Process -Filter ("Name='explorer.exe' AND SessionId=" + $SessionId) -ErrorAction Stop)) {
+            # Determine if the program isn't Windows' own File Explorer; Windows reports the path in its own case, such as C:\WINDOWS\Explorer.EXE
+            If ([String]::Equals([String](Get-OZOPropertyValue -InputObject $Explorer -Name "ExecutablePath"),$ExplorerPath,[System.StringComparison]::OrdinalIgnoreCase) -eq $false) {
+                # Program isn't Windows' own; skip it
+                Continue
+            }
+            # Get the owner, with WhatIf and Confirm off, because this only reads and -WhatIf must find the same account as a real run
+            $Owner = Invoke-CimMethod -InputObject $Explorer -MethodName GetOwnerSid -WhatIf:$false -Confirm:$false -ErrorAction Stop
+            [String]$Sid = Get-OZOPropertyValue -InputObject $Owner -Name "Sid"
+            # Determine if the owner couldn't be read, or isn't a well-formed SID
+            If ($null -eq $Owner -Or [String](Get-OZOPropertyValue -InputObject $Owner -Name "ReturnValue") -ne "0" -Or (Test-OZOSidFormat -Sid $Sid) -eq $false) {
+                # Owner couldn't be read or isn't a well-formed SID; the desktop account is unknown, so return nothing rather than guess
+                Write-Verbose -Message "Unable to read the owner of a File Explorer process, so the desktop account is unknown."
+                return
+            }
+            # Determine if the SID isn't in the list yet
+            If ($Sids.Contains($Sid) -eq $false) {
+                # SID is new; keep it
+                $Sids.Add($Sid)
+            }
+        }
+        # Success
+    } Catch {
+        # Failure; the desktop account is unknown, so return nothing rather than guess
+        Write-Verbose -Message ("Unable to read the owners of File Explorer, so the desktop account is unknown: " + $_.Exception.Message)
+        return
+    }
+    # Return the SIDs
+    $Sids.ToArray()
+}
+
 # Get-OZOHostname function
 Function Get-OZOHostname {
     <#
@@ -179,6 +332,293 @@ Function Get-OZONumberIsOdd {
     }
 }
 
+# Test-OZORegistryKeyPresent function; private
+Function Test-OZORegistryKeyPresent {
+    <#
+        .SYNOPSIS
+        Returns True when a registry key exists. Private: Get-OZOPendingReboot calls it, and the tests mock it.
+        .PARAMETER Path
+        Specifies the key, such as HKLM:\SOFTWARE\Example.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([Boolean])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the key.")][ValidateNotNullOrEmpty()][String]$Path
+    )
+    # Return whether the key exists
+    return (Test-Path -LiteralPath $Path -PathType Container)
+}
+
+# Get-OZORegistryValueData function; private
+Function Get-OZORegistryValueData {
+    <#
+        .SYNOPSIS
+        Returns a registry value's data, or $null when the key or the value doesn't exist; throws when the key can't be read. Private: Get-OZOPendingReboot calls it, and the tests mock it.
+        .PARAMETER Path
+        Specifies the key, such as HKLM:\SOFTWARE\Example.
+        .PARAMETER Name
+        Specifies the value's name.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([Object])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the key.")][ValidateNotNullOrEmpty()][String]$Path,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the value's name.")][ValidateNotNullOrEmpty()][String]$Name
+    )
+    # Determine if the key doesn't exist
+    If ((Test-Path -LiteralPath $Path -PathType Container) -eq $false) {
+        # Key doesn't exist; return nothing
+        return $null
+    }
+    # Return the value's data; GetValue returns $null for a value that doesn't exist
+    return (Get-Item -LiteralPath $Path -ErrorAction Stop).GetValue($Name)
+}
+
+# Get-OZOUpdateAgentRebootRequired function; private
+Function Get-OZOUpdateAgentRebootRequired {
+    <#
+        .SYNOPSIS
+        Returns whether the Windows Update Agent reports that a restart is needed to finish installing or removing updates; throws when the agent can't be asked. Private: Get-OZOPendingReboot calls it, and the tests mock it.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([Boolean])] Param ()
+    # Return the agent's RebootRequired property
+    return [Boolean](New-Object -ComObject "Microsoft.Update.SystemInfo" -ErrorAction Stop).RebootRequired
+}
+
+# Get-OZOPendingReboot function
+Function Get-OZOPendingReboot {
+    <#
+        .SYNOPSIS
+        Gets whether Windows is waiting for a restart, and the signals that show it.
+        .DESCRIPTION
+        The Get-OZOPendingReboot function checks three signals that a restart is pending and returns an object with RestartPending, Signals and PendingFileRename. The signals are "Component Based Servicing" (the Component Based Servicing RebootPending key exists), "Windows Update" (the Windows Update Agent reports that a restart is required or, when the agent can't be asked, the Windows Update RebootRequired key exists) and "Computer rename" (the computer's pending name differs from its active name). RestartPending is True when there is at least one signal. PendingFileRename is True when Windows has file operations waiting for a restart (PendingFileRenameOperations); ordinary installers leave these behind, so they aren't counted as a signal. The function only reads, and logs nothing.
+        .EXAMPLE
+        Get-OZOPendingReboot
+        This command returns, for example, RestartPending True, Signals {Windows Update} and PendingFileRename False.
+        .EXAMPLE
+        @((Get-OZOPendingReboot).Signals | Where-Object { $_ -in "Component Based Servicing","Windows Update" }).Count -gt 0
+        This command returns True only for the servicing and update signals, ignoring a pending computer rename.
+        .INPUTS
+        None. You can't pipe objects to this function.
+        .OUTPUTS
+        System.Management.Automation.PSCustomObject. The function returns an object with RestartPending (Boolean), Signals (String[], empty when there are none) and PendingFileRename (Boolean).
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Get-OZOPendingReboot.md
+        .NOTES
+        Windows only; on another operating system the function throws. It also throws when a registry key that exists can't be read. Why the Windows Update Agent couldn't be asked is written to the verbose stream.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([PSCustomObject])] Param ()
+    # Determine if the operating system isn't Windows
+    If ((Test-OZOWindowsPlatform) -eq $false) {
+        # Operating system isn't Windows; stop
+        $PSCmdlet.ThrowTerminatingError((Get-OZOPlatformError -CommandName $MyInvocation.MyCommand.Name))
+    }
+    # Start with no signals
+    $Signals = [System.Collections.Generic.List[String]]::new()
+    # Determine if Component Based Servicing is waiting for a restart
+    If ((Test-OZORegistryKeyPresent -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending") -eq $true) {
+        # Component Based Servicing is waiting; add the signal
+        $Signals.Add("Component Based Servicing")
+    }
+    # Try to ask the Windows Update Agent whether a restart is required
+    Try {
+        # Determine if the agent reports that a restart is required
+        If ((Get-OZOUpdateAgentRebootRequired) -eq $true) {
+            # Agent reports a restart is required; add the signal
+            $Signals.Add("Windows Update")
+        }
+        # Success
+    } Catch {
+        # Failure; fall back to the Windows Update registry key
+        Write-Verbose -Message ("Unable to ask the Windows Update Agent whether a restart is needed: " + $_.Exception.Message)
+        # Determine if the Windows Update key shows that a restart is required
+        If ((Test-OZORegistryKeyPresent -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired") -eq $true) {
+            # Windows Update key shows a restart is required; add the signal
+            $Signals.Add("Windows Update")
+        }
+    }
+    # Get the active and the pending computer name
+    [String]$ActiveName = Get-OZORegistryValueData -Path "HKLM:\SYSTEM\CurrentControlSet\Control\ComputerName\ActiveComputerName" -Name "ComputerName"
+    [String]$PendingName = Get-OZORegistryValueData -Path "HKLM:\SYSTEM\CurrentControlSet\Control\ComputerName\ComputerName" -Name "ComputerName"
+    # Determine if a computer rename is pending; the names are compared without regard to case
+    If ([String]::IsNullOrEmpty($ActiveName) -eq $false -And [String]::IsNullOrEmpty($PendingName) -eq $false -And $ActiveName -ne $PendingName) {
+        # Computer rename is pending; add the signal
+        $Signals.Add("Computer rename")
+    }
+    # Get whether file operations are waiting for a restart; an empty value, or one holding only empty strings, means none
+    [Boolean]$PendingFileRename = (@(Get-OZORegistryValueData -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager" -Name "PendingFileRenameOperations" | Where-Object { [String]::IsNullOrEmpty($_) -eq $false }).Count -gt 0)
+    # Return the result
+    return [PSCustomObject]@{ RestartPending = ($Signals.Count -gt 0); Signals = [String[]]$Signals.ToArray(); PendingFileRename = $PendingFileRename }
+}
+
+# Get-OZOPropertyValue function
+Function Get-OZOPropertyValue {
+    <#
+        .SYNOPSIS
+        Gets the value of an object's property, or $null when the object or the property doesn't exist.
+        .DESCRIPTION
+        The Get-OZOPropertyValue function returns the value of the named property of an object, without failing under Set-StrictMode when the property is missing. It returns $null when the object is $null or has no property with that name. A collection value is returned whole, as one object, so a property that holds one item or none still holds an array. It can be called from a class method in a script that requires this module.
+        .PARAMETER InputObject
+        Specifies the object. It can be $null.
+        .PARAMETER Name
+        Specifies the property's name. The name isn't case-sensitive.
+        .EXAMPLE
+        Get-OZOPropertyValue -InputObject (Get-CimInstance -ClassName Win32_OperatingSystem) -Name "Caption"
+        This command returns the operating system's name, such as Microsoft Windows 11 Pro.
+        .EXAMPLE
+        Get-OZOPropertyValue -InputObject ([PSCustomObject]@{ Name = "x" }) -Name "Missing"
+        This command returns $null, even under Set-StrictMode -Version Latest.
+        .INPUTS
+        None. You can't pipe objects to this function.
+        .OUTPUTS
+        System.Object. The function returns the property's value, or $null.
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Get-OZOPropertyValue.md
+        .NOTES
+        It reads properties, not keys: for a hashtable, Name names a property of the hashtable itself, such as Count, and a key is not found. A computed property whose getter throws also returns $null, because PowerShell hides errors from property getters, so $null can mean an error as well as a missing property.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([Object])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the object. It can be `$null.")][AllowNull()][Object]$InputObject,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the property's name. The name isn't case-sensitive.")][ValidateNotNullOrEmpty()][String]$Name
+    )
+    # Determine if there is no object
+    If ($null -eq $InputObject) {
+        # No object; return nothing
+        return $null
+    }
+    # Get the property
+    $Property = $InputObject.PSObject.Properties[$Name]
+    # Determine if the property doesn't exist
+    If ($null -eq $Property) {
+        # Property doesn't exist; return nothing
+        return $null
+    }
+    # Return the property's value whole, without enumerating a collection, as a class method's return does
+    $PSCmdlet.WriteObject($Property.Value,$false)
+}
+
+# Get-OZORelaunchArgument function
+Function Get-OZORelaunchArgument {
+    <#
+        .SYNOPSIS
+        Builds the command line that runs a script again in Windows PowerShell with the same parameters.
+        .DESCRIPTION
+        The Get-OZORelaunchArgument function returns the arguments for powershell.exe that run a script again: -NoProfile, -ExecutionPolicy Bypass (or this session's policy, with InheritExecutionPolicy), -NonInteractive when this host was started with it, then -File with the script path, quoted. It passes on each parameter named in ValueName that the script was given, as -Name:"value" with the value quoted so the child reads it back unchanged (an empty value is passed as -Name ""). It then passes on each switch named in SwitchName, and the common switches WhatIf, Confirm, Verbose and Debug, when it is set; a switch that isn't given, or is given as false, is left out. Invoke-OZO64BitRelaunch uses it.
+        .PARAMETER ScriptPath
+        Specifies the full path of the script.
+        .PARAMETER BoundParameters
+        Specifies the script's $PSBoundParameters.
+        .PARAMETER HostArgument
+        Specifies this host's command-line arguments, used to find -NonInteractive. The default is [Environment]::GetCommandLineArgs(). A first item that isn't a parameter, such as the path of powershell.exe, is skipped.
+        .PARAMETER SwitchName
+        Specifies the names of the script's switch parameters to pass on, in order. WhatIf, Confirm, Verbose and Debug are always passed on when set, after these.
+        .PARAMETER ValueName
+        Specifies the names of the script's string parameters to pass on, in order, before the switches. Each value must be a single string, not a collection.
+        .PARAMETER InheritExecutionPolicy
+        Indicates that the function passes on this session's effective execution policy (Get-ExecutionPolicy) instead of Bypass, or no -ExecutionPolicy at all when it is Undefined. Use it when the script runs under a policy such as AllSigned that is set on the command line or by local policy rather than Group Policy: with Bypass, the child would run the script file without checking its signature again, so anyone who could change the file between the two starts could run unsigned code with the script's rights. Without it, the child gets -ExecutionPolicy Bypass, as the scripts' own copies of this code gave it. Group Policy settings for the execution policy override the command line either way.
+        .EXAMPLE
+        Get-OZORelaunchArgument -ScriptPath "C:\Scripts\x.ps1" -BoundParameters @{ Reboot = [Switch]$true; Name = "Lab PC" } -SwitchName "Reboot" -ValueName "Name" -HostArgument @()
+        This command returns -NoProfile -ExecutionPolicy Bypass -File "C:\Scripts\x.ps1" -Name:"Lab PC" -Reboot.
+        .EXAMPLE
+        Get-OZORelaunchArgument -ScriptPath "C:\Scripts\x.ps1" -BoundParameters @{} -HostArgument @() -InheritExecutionPolicy
+        In a session whose effective policy is AllSigned, this command returns -NoProfile -ExecutionPolicy AllSigned -File "C:\Scripts\x.ps1".
+        .INPUTS
+        None. You can't pipe objects to this function.
+        .OUTPUTS
+        System.String. The function returns the arguments as one command line.
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Get-OZORelaunchArgument.md
+        .NOTES
+        Values use the -Name:"value" form because powershell.exe -File reads a separate argument that starts with a dash as a parameter name, not a value. Parameter names are matched without regard to case. Don't pass secrets as values: a command line can be read by other processes and recorded by process-creation auditing. A switch given as -Confirm:$false isn't passed on, so the child uses its own default.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([String])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the full path of the script.")][ValidateNotNullOrEmpty()][String]$ScriptPath,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the script's `$PSBoundParameters.")][AllowEmptyCollection()][Hashtable]$BoundParameters,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies this host's command-line arguments, used to find -NonInteractive.")][AllowEmptyCollection()][AllowEmptyString()][String[]]$HostArgument = [System.Environment]::GetCommandLineArgs(),
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the names of the script's switch parameters to pass on.")][AllowEmptyCollection()][ValidatePattern('^[A-Za-z_][A-Za-z0-9_]*\z')][String[]]$SwitchName = @(),
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the names of the script's string parameters to pass on.")][AllowEmptyCollection()][ValidatePattern('^[A-Za-z_][A-Za-z0-9_]*\z')][String[]]$ValueName = @(),
+        [Parameter(Mandatory=$false,HelpMessage="Indicates that the function passes on this session's effective execution policy instead of Bypass.")][Switch]$InheritExecutionPolicy
+    )
+    # Copy the bound parameters into a literal hashtable, which ignores case, because a hashtable converted from $PSBoundParameters may not
+    [Hashtable]$Bound = @{}
+    ForEach ($Key in @($BoundParameters.Keys)) { $Bound[[String]$Key] = $BoundParameters[$Key] }
+    # Start with -NoProfile, so the child loads no profile
+    [System.Collections.Generic.List[String]]$Arguments = @("-NoProfile")
+    # Determine if the caller asked to pass on this session's effective execution policy
+    If ($InheritExecutionPolicy -eq $true) {
+        # Caller asked to pass it on; get the effective policy
+        [String]$Policy = [String](Get-ExecutionPolicy)
+        # Determine if the policy is set, because Undefined isn't a value the host accepts
+        If ($Policy -ne "Undefined") {
+            # Policy is set; pass it on, so the child checks the script as this session did
+            $Arguments.Add("-ExecutionPolicy")
+            $Arguments.Add($Policy)
+        }
+    } Else {
+        # Caller didn't ask; the operator already chose to run this file, so the relaunch bypasses only the process-level policy for the same file
+        $Arguments.Add("-ExecutionPolicy")
+        $Arguments.Add("Bypass")
+    }
+    # Get the host's arguments; skip the first if it isn't a parameter, because it's the executable path
+    [String[]]$HostParameters = @($HostArgument | Where-Object { $null -ne $_ })
+    # Determine if the first argument is the executable path
+    If ($HostParameters.Count -gt 0 -And $HostParameters[0] -notmatch '^(-|/)') {
+        # First argument is the executable path; skip it
+        $HostParameters = @($HostParameters | Select-Object -Skip 1)
+    }
+    # Determine if this host was started with -NonInteractive
+    If ((Test-OZOHostNonInteractive -ArgumentList $HostParameters) -eq $true) {
+        # Host was started with -NonInteractive; pass it on
+        $Arguments.Add("-NonInteractive")
+    }
+    # Add the script path, quoted
+    $Arguments.Add("-File")
+    $Arguments.Add((ConvertTo-OZOQuotedArgument -Value $ScriptPath))
+    # Iterate over the string parameters to pass on
+    ForEach ($Name in @($ValueName)) {
+        # Determine if the parameter was given
+        If ($Bound.ContainsKey($Name) -eq $true) {
+            # Parameter was given; get its value
+            $Value = $Bound[$Name]
+            # Determine if the value is a collection, which can't be passed on as one string
+            If ($Value -is [System.Collections.IEnumerable] -And $Value -isnot [String]) {
+                # Value is a collection; stop
+                throw [System.ArgumentException]::new(("The value of parameter " + $Name + " is a collection; only a single string can be passed on."),"BoundParameters")
+            }
+            [String]$Text = [String]$Value
+            # Determine if the value is empty, which the -Name:"" form would drop
+            If ($Text.Length -eq 0) {
+                # Value is empty; pass it as a separate argument
+                $Arguments.Add("-" + $Name)
+                $Arguments.Add('""')
+            } Else {
+                # Value isn't empty; attach it, so a value that starts with a dash isn't read as a parameter name
+                $Arguments.Add("-" + $Name + ":" + (ConvertTo-OZOQuotedArgument -Value $Text))
+            }
+        }
+    }
+    # Set up the switch names already seen, without regard to case
+    $Seen = New-Object -TypeName 'System.Collections.Generic.HashSet[String]' -ArgumentList ([System.StringComparer]::OrdinalIgnoreCase)
+    # Iterate over the switches to pass on, then the common switches, once each
+    ForEach ($Name in (@($SwitchName) + @("WhatIf","Confirm","Verbose","Debug"))) {
+        # Determine if the switch is new, given and set
+        If ($Seen.Add($Name) -eq $true -And $Bound.ContainsKey($Name) -eq $true -And [Boolean]$Bound[$Name] -eq $true) {
+            # Switch is set; pass it on
+            $Arguments.Add("-" + $Name)
+        }
+    }
+    # Return the arguments as one command line
+    return ($Arguments -join " ")
+}
+
 # Test-OZOHostNonInteractive function; private helper, not exported, that returns True if the host's own arguments include -NonInteractive
 Function Test-OZOHostNonInteractive {
     # Parameters
@@ -232,6 +672,101 @@ Function Test-OZOHostNonInteractive {
     }
     # Return; no host parameter was -NonInteractive
     return $false
+}
+
+# Get-OZOUserDownloadsPath function
+Function Get-OZOUserDownloadsPath {
+    <#
+        .SYNOPSIS
+        Gets the Downloads folder in an account's profile, and refuses one that is a link.
+        .DESCRIPTION
+        The Get-OZOUserDownloadsPath function finds the account's profile folder in Win32_UserProfile by its security identifier (SID) and returns the full path of the Downloads folder in it. It returns nothing when the account has no profile on this computer, the profile can't be read, or there is no Downloads folder (or Downloads is a file). It refuses a Downloads folder that is a link of any kind (a symbolic link, a junction or another reparse point), or that can't be checked for one: it writes a non-terminating error and returns nothing, without looking inside the folder. An elevated script uses it to find the Downloads folder of the account signed in to the desktop (see Get-OZODesktopUserSid); a link in another account's folder could lead anywhere, such as to a system folder or another computer.
+        .PARAMETER Sid
+        Specifies the account's SID: S-1- followed only by digits and hyphens, so it is safe in the CIM filter.
+        .EXAMPLE
+        Get-OZOUserDownloadsPath -Sid "S-1-5-21-1004336348-1177238915-682003330-1001"
+        This command returns, for example, C:\Users\Alex\Downloads.
+        .EXAMPLE
+        Get-OZOUserDownloadsPath -Sid $Sid -ErrorAction Stop
+        This command throws when the folder is a link, so the script can refuse it with its own message; the error's TargetObject is the folder's path.
+        .INPUTS
+        System.String. You can pipe SIDs to this function.
+        .OUTPUTS
+        System.String. The function returns the Downloads folder's full path.
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Get-OZOUserDownloadsPath.md
+        .NOTES
+        Windows only; on another operating system the function throws. The error for a link has the ID OZODownloadsPathIsLink and the category SecurityError; the error for a folder that can't be checked has the ID OZODownloadsPathUnchecked. Tell a refusal by these IDs: -ErrorVariable also collects errors that the function handles itself, such as a WMI failure, after which it returns nothing. Only the Downloads folder itself is checked, not the profile folder above it, and the check is made once: someone who can change the folder can still replace it with a link afterwards, so check again just before writing anything sensitive. An elevated script shouldn't download straight into this folder (for example with Save-OZODownload -OutFile): the account can replace the folder with a link between the check and the write, or during the download. Download to a folder that only administrators can change, then move the file, checking the folder again just before the move. It uses the Downloads folder in the profile folder, as File Explorer does unless the folder has been moved; a moved Downloads folder isn't followed. Why nothing was returned is written to the verbose stream.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([String])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the account's SID.",ValueFromPipeline=$true)][ValidatePattern('\AS-1-[0-9-]+\z')][String]$Sid
+    )
+    # Check the platform once, before any SID is processed
+    Begin {
+        # Determine if the operating system isn't Windows
+        If ((Test-OZOWindowsPlatform) -eq $false) {
+            # Operating system isn't Windows; stop
+            $PSCmdlet.ThrowTerminatingError((Get-OZOPlatformError -CommandName $MyInvocation.MyCommand.Name))
+        }
+    }
+    # Process each SID supplied through the pipeline
+    Process {
+        # Try to find the account's profile; the SID's format makes it safe in the filter
+        Try {
+            $UserProfiles = @(Get-CimInstance -ClassName Win32_UserProfile -Filter ("SID='" + $Sid + "'") -ErrorAction Stop)
+            # Success
+        } Catch {
+            # Failure; return nothing
+            Write-Verbose -Message ("Unable to read the profile of " + $Sid + ": " + $_.Exception.Message)
+            return
+        }
+        # Get the profile folder, if there is a profile
+        [String]$ProfilePath = ""
+        # Determine if there is a profile
+        If ($UserProfiles.Count -gt 0) {
+            # There is a profile; get its folder
+            $ProfilePath = [String](Get-OZOPropertyValue -InputObject $UserProfiles[0] -Name "LocalPath")
+        }
+        # Determine if no profile folder was found
+        If ([String]::IsNullOrEmpty($ProfilePath) -eq $true) {
+            # No profile folder; return nothing
+            Write-Verbose -Message ("Found no profile folder for " + $Sid + ".")
+            return
+        }
+        # Set the Downloads folder by joining text, which .NET Framework refuses for a path with characters such as NUL; that is handled below
+        [String]$Directory = $ProfilePath.TrimEnd("\") + "\Downloads"
+        # Try to read the folder's own attributes; they are a link's own, not its target's, and -1 when nothing is there, so a missing folder raises no exception for -ErrorVariable to collect
+        Try {
+            [Int32]$Attributes = [Int32]([System.IO.DirectoryInfo]::new($Directory)).Attributes
+            # Success
+        } Catch {
+            # Failure; the attributes can't be read, so it might be a link; refuse it
+            Write-Error -Message ("Refusing the Downloads folder '" + $Directory + "' of " + $Sid + ", because it can't be checked for a link: " + $_.Exception.GetBaseException().Message) -Category ReadError -ErrorId "OZODownloadsPathUnchecked" -TargetObject $Directory
+            return
+        }
+        # Determine if nothing is there
+        If ($Attributes -eq -1) {
+            # Nothing is there; return nothing
+            Write-Verbose -Message ("Found no Downloads folder at '" + $Directory + "'.")
+            return
+        }
+        # Determine if the folder is a link of any kind
+        If (($Attributes -band [Int32][System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            # Folder is a link; refuse it without looking inside
+            Write-Error -Message ("Refusing the Downloads folder '" + $Directory + "' of " + $Sid + ", because it is a link. A link in another account's folder could lead anywhere, such as to a system folder or another computer.") -Category SecurityError -ErrorId "OZODownloadsPathIsLink" -TargetObject $Directory
+            return
+        }
+        # Determine if it isn't a folder
+        If (($Attributes -band [Int32][System.IO.FileAttributes]::Directory) -eq 0) {
+            # It is a file; return nothing
+            Write-Verbose -Message ("'" + $Directory + "' is a file, not a folder.")
+            return
+        }
+        # Return the folder
+        $Directory
+    }
 }
 
 # Get-OZOUserInteractive function
@@ -365,6 +900,165 @@ Function Get-OZOSecureRandomIndex {
     return [Int32]($Value % $Bound)
 }
 
+# Invoke-OZO64BitRelaunch function
+Function Invoke-OZO64BitRelaunch {
+    <#
+        .SYNOPSIS
+        Runs a script again in 64-bit Windows PowerShell and returns that run's exit code and the messages to log.
+        .DESCRIPTION
+        The Invoke-OZO64BitRelaunch function runs a script again in 64-bit Windows PowerShell, with the same parameters (see Get-OZORelaunchArgument), waits for it, and returns its exit code. Call it from a script running in 32-bit Windows PowerShell on 64-bit Windows (see Test-OZOWow64Process), where System32 and Program Files point at the 32-bit folders. It starts powershell.exe from Sysnative, which reaches the 64-bit System32 from a 32-bit process, under the Windows folder that [Environment]::GetFolderPath returns. Before it starts the child, it sets the environment variable named by MarkerName to 1 for this process, which the child inherits; it removes the variable again afterwards. A child that is somehow still 32-bit finds the variable and fails, instead of relaunching again.
+
+        The function writes nothing to a log. It returns an object with ExitCode, which is the child's exit code, or 1 when the relaunch can't run, and Messages, each with a Level (Information or Error) and a Text, for the script to log. To log each message as it happens, so it appears in the log before the child's own messages, give MessageAction.
+        .PARAMETER ScriptPath
+        Specifies the full path of the script, usually $PSCommandPath. It can be empty, which fails with exit code 1.
+        .PARAMETER BoundParameters
+        Specifies the script's $PSBoundParameters.
+        .PARAMETER MarkerName
+        Specifies the name of the environment variable that marks the child as a relaunch, such as OZO_EXAMPLE_RELAUNCHED. Use a name unique to the script.
+        .PARAMETER SwitchName
+        Specifies the names of the script's switch parameters to pass on. WhatIf, Confirm, Verbose and Debug are always passed on when set.
+        .PARAMETER ValueName
+        Specifies the names of the script's string parameters to pass on.
+        .PARAMETER MessageAction
+        Specifies a script block to run for each message as it happens, with the level and the text as its two arguments. Its output is discarded, and an error it throws isn't caught. The messages are returned in Messages as well.
+        .PARAMETER InheritExecutionPolicy
+        Indicates that the function passes on this session's effective execution policy instead of -ExecutionPolicy Bypass (see Get-OZORelaunchArgument). Use it when the script runs under a policy such as AllSigned that isn't set by Group Policy, so the child checks the script's signature again rather than running whatever the file holds by then. Without it, the child runs with Bypass, as the scripts' own copies of this code ran it.
+        .EXAMPLE
+        If (Test-OZOWow64Process) { $Relaunch = Invoke-OZO64BitRelaunch -ScriptPath $PSCommandPath -BoundParameters $PSBoundParameters -MarkerName "OZO_EXAMPLE_RELAUNCHED" -SwitchName "Reboot" -MessageAction { Param($Level,$Text) Write-OZOLog -Message $Text -Level $Level }; exit $Relaunch.ExitCode }
+        This command runs the script again in 64-bit Windows PowerShell when it was started in 32-bit Windows PowerShell on 64-bit Windows, logs each message with the script's own Write-OZOLog function, and exits with the child's exit code.
+        .INPUTS
+        None. You can't pipe objects to this function.
+        .OUTPUTS
+        System.Management.Automation.PSCustomObject. The function returns an object with ExitCode (System.Int32) and Messages (each with Level and Text).
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Invoke-OZO64BitRelaunch.md
+        .NOTES
+        For Windows PowerShell 5.1 only: from PowerShell 7 it would start Windows PowerShell, not PowerShell 7. The function doesn't support WhatIf itself, on purpose: it passes WhatIf on to the child, which then reports what it would do. Sysnative exists only for 32-bit processes, so from a 64-bit process the start fails and the function returns exit code 1.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([PSCustomObject])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the full path of the script, usually `$PSCommandPath.")][AllowEmptyString()][String]$ScriptPath,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the script's `$PSBoundParameters.")][AllowEmptyCollection()][Hashtable]$BoundParameters,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the name of the environment variable that marks the child as a relaunch.")][ValidatePattern('^[A-Za-z_][A-Za-z0-9_]*\z')][String]$MarkerName,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the names of the script's switch parameters to pass on.")][AllowEmptyCollection()][ValidatePattern('^[A-Za-z_][A-Za-z0-9_]*\z')][String[]]$SwitchName = @(),
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the names of the script's string parameters to pass on.")][AllowEmptyCollection()][ValidatePattern('^[A-Za-z_][A-Za-z0-9_]*\z')][String[]]$ValueName = @(),
+        [Parameter(Mandatory=$false,HelpMessage="Specifies a script block to run for each message as it happens, with the level and the text as its arguments.")][ScriptBlock]$MessageAction,
+        [Parameter(Mandatory=$false,HelpMessage="Indicates that the function passes on this session's effective execution policy instead of Bypass.")][Switch]$InheritExecutionPolicy
+    )
+    # Collect the messages for the script to log
+    $Messages = New-Object -TypeName 'System.Collections.Generic.List[PSObject]'
+    # Get the caller's script block for each message, if any
+    [ScriptBlock]$Action = $MessageAction
+    # Set a script block that records a message, and passes it to the caller's script block if there is one
+    [ScriptBlock]$AddMessage = {
+        Param ([String]$Level,[String]$Text)
+        # Record the message
+        $Messages.Add([PSCustomObject]@{ Level = $Level; Text = $Text })
+        # Determine if the caller gave a script block for each message
+        If ($null -ne $Action) {
+            # Caller gave a script block; run it, discarding its output
+            $null = & $Action $Level $Text
+        }
+    }
+    # Determine if this process is already a relaunch
+    If ([System.Environment]::GetEnvironmentVariable($MarkerName,"Process") -eq "1") {
+        # Process is a relaunch and still 32-bit; return an error
+        & $AddMessage "Error" "Still running in 32-bit PowerShell after relaunching; run this script from 64-bit Windows PowerShell."
+        return [PSCustomObject]@{ ExitCode = [Int32]1; Messages = $Messages.ToArray() }
+    }
+    # Determine if there is no script file to run again
+    If ([String]::IsNullOrEmpty($ScriptPath) -eq $true -Or (Test-Path -LiteralPath $ScriptPath -PathType Leaf) -eq $false) {
+        # There is no script file; return an error
+        & $AddMessage "Error" "Running in 32-bit PowerShell on 64-bit Windows, and the script file can't be found to relaunch it; run it from 64-bit Windows PowerShell."
+        return [PSCustomObject]@{ ExitCode = [Int32]1; Messages = $Messages.ToArray() }
+    }
+    # Set the path of 64-bit Windows PowerShell; Sysnative exists only for 32-bit processes, where it reaches the 64-bit System32, and the Windows folder comes from the system rather than %windir%, which the caller's environment could change
+    [String]$PowerShell = Join-Path -Path ([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::Windows)) -ChildPath "Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+    # Record that the relaunch is starting
+    & $AddMessage "Information" "Running in 32-bit PowerShell on 64-bit Windows; relaunching in 64-bit Windows PowerShell."
+    # Mark the child as a relaunch; process scope only, and removed again afterwards
+    [System.Environment]::SetEnvironmentVariable($MarkerName,"1","Process")
+    # Try to run the script in 64-bit Windows PowerShell
+    Try {
+        [Int32]$ExitCode = Invoke-OZOProcess -FilePath $PowerShell -Arguments (Get-OZORelaunchArgument -ScriptPath $ScriptPath -BoundParameters $BoundParameters -SwitchName $SwitchName -ValueName $ValueName -InheritExecutionPolicy:$InheritExecutionPolicy) -ErrorAction Stop
+        # Success
+    } Catch {
+        # Failure; return an error
+        & $AddMessage "Error" ("Unable to start " + $PowerShell + "; run this script from 64-bit Windows PowerShell. " + $_.Exception.Message)
+        return [PSCustomObject]@{ ExitCode = [Int32]1; Messages = $Messages.ToArray() }
+    } Finally {
+        # Remove the relaunch mark
+        [System.Environment]::SetEnvironmentVariable($MarkerName,$null,"Process")
+    }
+    # Record the child's exit code, and return it
+    & $AddMessage "Information" ("64-bit Windows PowerShell finished with exit code " + $ExitCode + ".")
+    return [PSCustomObject]@{ ExitCode = $ExitCode; Messages = $Messages.ToArray() }
+}
+
+# Invoke-OZOProcess function
+Function Invoke-OZOProcess {
+    <#
+        .SYNOPSIS
+        Starts a program in this console, waits for it to finish and returns its exit code.
+        .DESCRIPTION
+        The Invoke-OZOProcess function starts a program with System.Diagnostics.ProcessStartInfo, without the shell, so the program shares this console and inherits this process's environment. It waits for the program to finish and returns its exit code. Unlike Start-Process -Wait, it never loses the exit code, and unlike Start-Process -PassThru in Windows PowerShell 5.1, it never returns an empty one. It throws when the program can't be started.
+        .PARAMETER FilePath
+        Specifies the program to start. Give its full path.
+        .PARAMETER Arguments
+        Specifies the program's command line, quoted as the program expects (see ConvertTo-OZOQuotedArgument). The default is none.
+        .PARAMETER WorkingDirectory
+        Specifies the folder to start the program in. A relative path is resolved from the current PowerShell location. The default is this process's working folder.
+        .EXAMPLE
+        Invoke-OZOProcess -FilePath (Join-Path -Path ([Environment]::GetFolderPath("System")) -ChildPath "gpupdate.exe") -Arguments "/force"
+        This command refreshes Group Policy and returns gpupdate's exit code, such as 0.
+        .EXAMPLE
+        Invoke-OZOProcess -FilePath "C:\Tools\tool.exe" -Arguments ((ConvertTo-OZOQuotedArgument -Value "C:\My Files\") + " /quiet") -WorkingDirectory "C:\Tools"
+        This command runs a tool from its own folder with a quoted path argument.
+        .INPUTS
+        None. You can't pipe objects to this function.
+        .OUTPUTS
+        System.Int32. The function returns the program's exit code.
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Invoke-OZOProcess.md
+        .NOTES
+        The function doesn't support WhatIf: wrap the call in the script's own ShouldProcess check where the program changes the computer. Give FilePath as a full path, built from [Environment]::GetFolderPath where possible: a bare name is looked up in folders such as the current folder, which someone else may be able to write to. The child inherits this process's PSModulePath unchanged, so Windows PowerShell started this way from PowerShell 7 sees PowerShell 7's module folders.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([Int32])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the program to start. Give its full path.")][ValidateNotNullOrEmpty()][String]$FilePath,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the program's command line, quoted as the program expects.")][AllowEmptyString()][String]$Arguments = "",
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the folder to start the program in.")][ValidateNotNullOrEmpty()][String]$WorkingDirectory
+    )
+    # Start without the shell, so the child shares this console and inherits this environment; Start-Process -Wait would lose the exit code
+    $StartInfo = New-Object -TypeName System.Diagnostics.ProcessStartInfo -ArgumentList $FilePath,$Arguments
+    $StartInfo.UseShellExecute = $false
+    # Determine if a working folder was given
+    If ($PSBoundParameters.ContainsKey("WorkingDirectory") -eq $true) {
+        # Working folder was given; get it as a full path, because the process would resolve a relative path from its own working folder rather than the PowerShell location
+        $Folder = Get-Item -LiteralPath $WorkingDirectory -Force -ErrorAction Stop
+        # Determine if it isn't a file system folder
+        If ($Folder -isnot [System.IO.DirectoryInfo]) {
+            # It isn't a folder; stop
+            throw [System.ArgumentException]::new(("The working directory is not a folder: " + $WorkingDirectory),"WorkingDirectory")
+        }
+        # It is a folder; start the program in it
+        $StartInfo.WorkingDirectory = $Folder.FullName
+    }
+    # Start the program; this throws when it can't be started
+    $Process = [System.Diagnostics.Process]::Start($StartInfo)
+    # Try to wait for the program to finish
+    Try {
+        $Process.WaitForExit()
+        # Success; return its exit code
+        return [Int32]$Process.ExitCode
+    } Finally {
+        # Release the process
+        $Process.Dispose()
+    }
+}
+
 # New-OZOSecurePassword function
 Function New-OZOSecurePassword {
     <#
@@ -476,6 +1170,350 @@ Function New-OZOSecurePassword {
         # Overwrite the character buffer and dispose of the random-number generator
         [Array]::Clear($PasswordCharacters,0,$PasswordCharacters.Length)
         $Generator.Dispose()
+    }
+}
+
+# Resolve-OZOAccountName function
+Function Resolve-OZOAccountName {
+    <#
+        .SYNOPSIS
+        Translates a security identifier (SID) to an account name, or returns the SID when it can't.
+        .DESCRIPTION
+        The Resolve-OZOAccountName function returns the account name for a SID in the form DOMAIN\name (for a local account, COMPUTER\name). When the SID isn't well formed, or Windows can't translate it (for example, a deleted account or an unreachable domain), it returns the text it was given, so a message can always name the account somehow. It never throws.
+        .PARAMETER Sid
+        Specifies the SID, such as S-1-5-18. An empty string is returned as it is.
+        .EXAMPLE
+        Resolve-OZOAccountName -Sid "S-1-5-32-544"
+        This command returns BUILTIN\Administrators (in the language of Windows).
+        .EXAMPLE
+        "S-1-5-21-1-2-3-4999" | Resolve-OZOAccountName
+        This command returns S-1-5-21-1-2-3-4999 when no such account exists.
+        .INPUTS
+        System.String. You can pipe SIDs to this function.
+        .OUTPUTS
+        System.String. The function returns the account name, or the SID.
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Resolve-OZOAccountName.md
+        .NOTES
+        Translating a domain SID can ask a domain controller, which takes time when it is unreachable. Account names are in the language of Windows (NT AUTHORITY\SYSTEM, for example, is translated). Why a SID wasn't translated is written to the verbose stream.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([String])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the SID.",ValueFromPipeline=$true)][AllowNull()][AllowEmptyString()][String]$Sid
+    )
+    # Process each SID supplied through the pipeline
+    Process {
+        # Try to translate the SID to an account name
+        Try {
+            # Return the account name
+            ([System.Security.Principal.SecurityIdentifier]::new($Sid)).Translate([System.Security.Principal.NTAccount]).Value
+            # Success
+        } Catch {
+            # Failure; return the SID itself
+            Write-Verbose -Message ("Unable to translate '" + $Sid + "' to an account name: " + $_.Exception.GetBaseException().Message)
+            $Sid
+        }
+    }
+}
+
+# New-OZODownloadClient function; private
+Function New-OZODownloadClient {
+    <#
+        .SYNOPSIS
+        Creates the HttpClient that Save-OZODownload uses. Private: the tests mock it.
+        .DESCRIPTION
+        The client doesn't follow redirects itself, so Save-OZODownload can check that every hop is https. It has no timeout, because a large download takes a long time. Disposing the client disposes its handler.
+        .PARAMETER UserAgent
+        Specifies the User-Agent header. It throws an ArgumentException when the header isn't valid.
+    #>
+
+    # Parameters
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions','',Justification='Creates an object in memory; changes nothing.')]
+    [CmdLetBinding()] [OutputType("System.Net.Http.HttpClient")] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the User-Agent header.")][ValidateNotNullOrEmpty()][String]$UserAgent
+    )
+    # Load System.Net.Http, which Windows PowerShell 5.1 doesn't load by default; this loads an assembly and compiles nothing
+    Add-Type -AssemblyName System.Net.Http -ErrorAction Stop
+    # Create the handler without automatic redirects, and the client; disposing the client disposes the handler
+    $Handler = New-Object -TypeName System.Net.Http.HttpClientHandler
+    $Handler.AllowAutoRedirect = $false
+    $Client = New-Object -TypeName System.Net.Http.HttpClient -ArgumentList $Handler,$true
+    $Client.Timeout = [System.Threading.Timeout]::InfiniteTimeSpan
+    # Try to set the User-Agent header
+    Try {
+        $Client.DefaultRequestHeaders.UserAgent.ParseAdd($UserAgent)
+        # Success
+    } Catch {
+        # Failure; release the client and stop
+        $Client.Dispose()
+        throw [System.ArgumentException]::new(("The user agent '" + $UserAgent + "' isn't a valid User-Agent header, such as Example/1.0."),"UserAgent")
+    }
+    # Return the client
+    return $Client
+}
+
+# Copy-OZODownloadStream function; private
+Function Copy-OZODownloadStream {
+    <#
+        .SYNOPSIS
+        Copies a download stream to a file stream, optionally hashing it and showing a throttled progress bar. Private.
+        .DESCRIPTION
+        Copies InputStream to OutputStream in 1 MB blocks and returns the number of bytes copied. With a Hasher, it adds each block to the hash and finishes the hash at the end. With ShowProgress, it updates a Write-Progress bar at most twice a second, and completes it at the end; without it, it writes no progress at all.
+        .PARAMETER InputStream
+        Specifies the stream to read.
+        .PARAMETER OutputStream
+        Specifies the stream to write.
+        .PARAMETER Length
+        Specifies the expected length in bytes, or -1 when it isn't known.
+        .PARAMETER Activity
+        Specifies the progress bar's activity text.
+        .PARAMETER ShowProgress
+        Shows the progress bar.
+        .PARAMETER Hasher
+        Specifies a hash algorithm to add each block to. The function finishes the hash.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([Int64])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the stream to read.")][System.IO.Stream]$InputStream,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the stream to write.")][System.IO.Stream]$OutputStream,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the expected length in bytes.")][Int64]$Length = -1,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the progress bar's activity text.")][String]$Activity = "Downloading",
+        [Parameter(Mandatory=$false,HelpMessage="Shows the progress bar.")][Switch]$ShowProgress,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies a hash algorithm to add each block to.")][System.Security.Cryptography.HashAlgorithm]$Hasher
+    )
+    # Show progress in this function only when asked, whatever the caller's preference; a script may hide cmdlets' own progress bars
+    $ProgressPreference = "SilentlyContinue"
+    # Determine if progress is wanted
+    If ($ShowProgress -eq $true) {
+        # Progress is wanted; show it in this function
+        $ProgressPreference = "Continue"
+    }
+    # Set up the buffer, the byte count and the clock that throttles the progress bar
+    [Byte[]]$Buffer = New-Object -TypeName Byte[] -ArgumentList 1048576
+    [Int64]$Total = 0
+    $Clock = [System.Diagnostics.Stopwatch]::StartNew()
+    [Int64]$Shown = -1000
+    # Read and write until the input stream ends
+    While (($Read = $InputStream.Read($Buffer,0,$Buffer.Length)) -gt 0) {
+        $OutputStream.Write($Buffer,0,$Read)
+        $Total += $Read
+        # Determine if the download is being hashed
+        If ($null -ne $Hasher) {
+            # Download is being hashed; add the block
+            $null = $Hasher.TransformBlock($Buffer,0,$Read,$null,0)
+        }
+        # Determine if progress is wanted and half a second has passed since the last update; updating on every block slows the download
+        If ($ShowProgress -eq $true -And ($Clock.ElapsedMilliseconds - $Shown) -ge 500) {
+            # Progress is due; update the progress bar
+            $Shown = $Clock.ElapsedMilliseconds
+            # Determine if the length is known
+            If ($Length -gt 0) {
+                # Length is known; show the percentage
+                Write-Progress -Activity $Activity -Status ("{0:N0} of {1:N0} MB" -f [Math]::Floor($Total / 1MB),[Math]::Ceiling($Length / 1MB)) -PercentComplete ([Math]::Min(100,[Int32](($Total * 100) / $Length)))
+            } Else {
+                # Length is unknown; show the bytes so far
+                Write-Progress -Activity $Activity -Status ("{0:N0} MB" -f [Math]::Floor($Total / 1MB))
+            }
+        }
+    }
+    # Determine if the download is being hashed
+    If ($null -ne $Hasher) {
+        # Download is being hashed; finish the hash
+        $null = $Hasher.TransformFinalBlock((New-Object -TypeName Byte[] -ArgumentList 0),0,0)
+    }
+    # Determine if progress is wanted
+    If ($ShowProgress -eq $true) {
+        # Progress is wanted; complete the progress bar
+        Write-Progress -Activity $Activity -Completed
+    }
+    # Return the number of bytes copied
+    return [Int64]$Total
+}
+
+# Save-OZODownload function
+Function Save-OZODownload {
+    <#
+        .SYNOPSIS
+        Downloads a file over https, streaming it to disk, with an optional progress bar and SHA-256 check.
+        .DESCRIPTION
+        The Save-OZODownload function downloads a URI to a file. It streams the body straight to the file, so a large download doesn't fill memory, and it is much faster than Invoke-WebRequest -OutFile with its progress bar in Windows PowerShell 5.1. It follows redirects itself, at most MaximumRedirection of them, and refuses any address that isn't https, the first or a redirect, before requesting it. It throws on an HTTP error. It replaces any file at OutFile. When the download fails, the server sent a length (Content-Length) and a different number of bytes arrived, or its hash doesn't match ExpectedSha256, it deletes the file it wrote and throws. It returns nothing.
+        .PARAMETER Uri
+        Specifies the https address to download.
+        .PARAMETER OutFile
+        Specifies the file to write. A relative path is resolved from the current PowerShell location. It must be a file system path.
+        .PARAMETER Activity
+        Specifies the progress bar's activity text. The default is Downloading.
+        .PARAMETER ShowProgress
+        Indicates that the function shows a progress bar, updated at most twice a second. Without it, the function writes no progress.
+        .PARAMETER MaximumRedirection
+        Specifies how many redirects to follow, from 0 to 100. The default is 10. A redirect beyond the limit throws.
+        .PARAMETER UserAgent
+        Specifies the User-Agent header, such as MyScript/1.2.0; some servers, such as the GitHub API, refuse a request without one. The default is OZO-PowerShell-Module/ followed by this module's version, which names no person or computer.
+        .PARAMETER ExpectedSha256
+        Specifies the SHA-256 hash that the downloaded file must have, as 64 hexadecimal characters in either case. The hash is computed while the file downloads.
+        .PARAMETER AllowCustomCertificateValidation
+        Indicates that, in Windows PowerShell 5.1, the function downloads even when the session has replaced certificate checking with [System.Net.ServicePointManager]::ServerCertificateValidationCallback; the function then warns. Without this switch, it throws a System.InvalidOperationException before it connects to anything: a callback such as { $true } accepts any certificate, so an attacker on the network could serve a different file. Use it only when you know what the callback checks. PowerShell 7 ignores the callback, so the switch has no effect there.
+        .EXAMPLE
+        Save-OZODownload -Uri "https://example.com/files/tool.zip" -OutFile "C:\Temp\tool.zip" -ShowProgress
+        This command downloads tool.zip to C:\Temp, showing its progress.
+        .EXAMPLE
+        Save-OZODownload -Uri $Uri -OutFile $Partial -UserAgent "ExampleScript/1.0.0" -ExpectedSha256 $Sha256 -ErrorAction Stop
+        This command downloads a file, checks its SHA-256 hash, and throws, leaving no file, when the hash doesn't match.
+        .INPUTS
+        None. You can't pipe objects to this function.
+        .OUTPUTS
+        None. The function returns nothing.
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Save-OZODownload.md
+        .NOTES
+        The function doesn't support WhatIf: wrap the call in the script's own ShouldProcess check. There is no timeout, because a large file takes a long time. The error messages contain the addresses, so don't put secrets, such as tokens, in a URI. The file is written where OutFile leads, following any link in its path: choose a folder that only trusted accounts can change. Don't download straight into a folder that a less trusted account can change, such as a user's Downloads folder (see Get-OZOUserDownloadsPath): download to a folder that only administrators can change, then move the file. Download to a temporary name and rename it once complete, so that an interrupted download is never mistaken for a whole one.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([Void])] Param (
+        [Parameter(Mandatory=$true,Position=0,HelpMessage="Specifies the https address to download.")][ValidateNotNullOrEmpty()][String]$Uri,
+        [Parameter(Mandatory=$true,Position=1,HelpMessage="Specifies the file to write.")][ValidateNotNullOrEmpty()][String]$OutFile,
+        [Parameter(Mandatory=$false,Position=2,HelpMessage="Specifies the progress bar's activity text.")][String]$Activity = "Downloading",
+        [Parameter(Mandatory=$false,HelpMessage="Indicates that the function shows a progress bar.")][Switch]$ShowProgress,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies how many redirects to follow, from 0 to 100.")][ValidateRange(0,100)][Int32]$MaximumRedirection = 10,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the User-Agent header.")][ValidateNotNullOrEmpty()][String]$UserAgent,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the SHA-256 hash that the downloaded file must have.")][ValidatePattern('\A[0-9A-Fa-f]{64}\z')][String]$ExpectedSha256,
+        [Parameter(Mandatory=$false,HelpMessage="Indicates that, in Windows PowerShell 5.1, the function downloads even when the session has replaced certificate checking with [System.Net.ServicePointManager]::ServerCertificateValidationCallback. Use it only when you know what the callback checks.")][Switch]$AllowCustomCertificateValidation
+    )
+    # Determine if this is Windows PowerShell (.NET Framework), whose HttpClient obeys the session's certificate callback, and the session has set one; PowerShell 7's HttpClient ignores it
+    If ($PSVersionTable.PSEdition -ne "Core" -And $null -ne [System.Net.ServicePointManager]::ServerCertificateValidationCallback) {
+        # Callback is set; determine if the caller hasn't allowed it
+        If ($AllowCustomCertificateValidation -eq $false) {
+            # Caller hasn't allowed it; refuse before connecting, because the callback may accept any certificate
+            throw [System.InvalidOperationException]::new("Save-OZODownload won't download while [System.Net.ServicePointManager]::ServerCertificateValidationCallback replaces certificate checking in this session; it may accept any certificate. Remove the callback, or add -AllowCustomCertificateValidation if you trust what it checks.")
+        }
+        # Caller has allowed it; warn that https is only as trustworthy as the callback
+        Write-Warning -Message "The session's ServerCertificateValidationCallback replaces certificate checking, so the download trusts whatever it accepts; the connection may not be protected against interception."
+    }
+    # Get the output file's full path; .NET would resolve a relative path from the process's folder, not the PowerShell location
+    $Provider = $null
+    $Drive = $null
+    [String]$OutPath = $PSCmdlet.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutFile,[ref]$Provider,[ref]$Drive)
+    # Determine if the path isn't in the file system
+    If ($Provider.Name -ne "FileSystem") {
+        # Path isn't in the file system; stop
+        throw [System.ArgumentException]::new(("The output file '" + $OutFile + "' isn't a file system path."),"OutFile")
+    }
+    # Determine if no User-Agent was given
+    If ($PSBoundParameters.ContainsKey("UserAgent") -eq $false) {
+        # No User-Agent was given; use the module's name and version, which name no person or computer
+        $UserAgent = "OZO-PowerShell-Module/" + [String]$ExecutionContext.SessionState.Module.Version
+    }
+    # Load System.Net.Http, whose types this function names, because Windows PowerShell 5.1 doesn't load it by default
+    Add-Type -AssemblyName System.Net.Http -ErrorAction Stop
+    # Create the client, which doesn't follow redirects itself, so each hop can be checked for https
+    $Client = New-OZODownloadClient -UserAgent $UserAgent
+    $Response = $null
+    $InputStream = $null
+    $OutputStream = $null
+    $Hasher = $null
+    [Boolean]$Created = $false
+    [Boolean]$Completed = $false
+    # Try to download; the finally block releases everything, and deletes the file unless the download completed
+    Try {
+        # Get the first address
+        [Uri]$Next = $null
+        # Determine if the address isn't absolute
+        If ([System.Uri]::TryCreate($Uri,[System.UriKind]::Absolute,[ref]$Next) -eq $false) {
+            # Address isn't absolute; refuse it
+            throw ("Refusing to download from '" + $Uri + "', because it isn't an https address.")
+        }
+        # Iterate over the hops until one isn't a redirect
+        For ([Int32]$Hop = 0; $true; $Hop++) {
+            # Determine if this hop isn't https
+            If ($Next.IsAbsoluteUri -eq $false -Or $Next.Scheme -ne "https") {
+                # Hop isn't https; refuse it before requesting it
+                throw ("Refusing to download from '" + $Next.OriginalString + "', because it isn't an https address.")
+            }
+            # Read the headers first, so the body streams instead of loading into memory
+            $Response = $Client.GetAsync($Next,[System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+            [Int32]$Status = [Int32]$Response.StatusCode
+            # Determine if the response isn't a redirect with a location; then it is the download
+            If (@(301,302,303,307,308) -notcontains $Status -Or $null -eq $Response.Headers.Location) {
+                # Response isn't a redirect; stop following
+                Break
+            }
+            # Determine if the limit of redirects is reached
+            If ($Hop -ge $MaximumRedirection) {
+                # Limit is reached; stop
+                throw ("Too many redirects downloading '" + $Uri + "'; the limit is " + $MaximumRedirection + ".")
+            }
+            # Get the location that the redirect gives
+            [Uri]$Location = $Response.Headers.Location
+            # Determine if the location is relative
+            If ($Location.IsAbsoluteUri -eq $false) {
+                # Location is relative; resolve it against this hop
+                $Location = New-Object -TypeName System.Uri -ArgumentList $Next,$Location
+            }
+            # Release the redirect response and follow the location
+            $Next = $Location
+            $Response.Dispose()
+            $Response = $null
+        }
+        # Throw if the server returned an HTTP error
+        $null = $Response.EnsureSuccessStatusCode()
+        # Set the length, or -1 when the server didn't send one
+        [Int64]$Length = -1
+        # Determine if the server sent a length
+        If ($null -ne $Response.Content.Headers.ContentLength) {
+            # Length is known; keep it
+            $Length = [Int64]$Response.Content.Headers.ContentLength
+        }
+        # Open the download, and the file, replacing any file already there
+        $InputStream = $Response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+        $OutputStream = New-Object -TypeName System.IO.FileStream -ArgumentList $OutPath,([System.IO.FileMode]::Create),([System.IO.FileAccess]::Write),([System.IO.FileShare]::None)
+        $Created = $true
+        # Determine if a hash is expected
+        If ($PSBoundParameters.ContainsKey("ExpectedSha256") -eq $true) {
+            # Hash is expected; compute it while copying, so the file isn't read twice
+            $Hasher = [System.Security.Cryptography.SHA256]::Create()
+        }
+        # Copy the download to the file
+        [Int64]$Received = Copy-OZODownloadStream -InputStream $InputStream -OutputStream $OutputStream -Length $Length -Activity $Activity -ShowProgress:$ShowProgress -Hasher $Hasher
+        # Determine if the server sent a length and a different number of bytes arrived; a connection cut short may end the stream without an error
+        If ($Length -ge 0 -And $Received -ne $Length) {
+            # Download is incomplete; stop, and the finally block deletes the file
+            throw ("The download from '" + $Uri + "' ended after " + $Received + " of " + $Length + " bytes.")
+        }
+        # Determine if a hash is expected
+        If ($null -ne $Hasher) {
+            # Hash is expected; get the actual hash
+            [String]$Actual = ([System.BitConverter]::ToString($Hasher.Hash) -replace '-','')
+            # Determine if the hash doesn't match; -ne ignores case
+            If ($Actual -ne $ExpectedSha256) {
+                # Hash doesn't match; stop, and the finally block deletes the file
+                throw ("The SHA-256 hash of the download from '" + $Uri + "' is " + $Actual + ", not " + $ExpectedSha256.ToUpperInvariant() + ".")
+            }
+        }
+        # Success
+        $Completed = $true
+    } Finally {
+        # Iterate over the hasher, the file, the stream, the response and the client; release each
+        ForEach ($Disposable in @($Hasher,$OutputStream,$InputStream,$Response,$Client)) {
+            # Determine if there is something to release
+            If ($null -ne $Disposable) {
+                # There is something to release; release it
+                $Disposable.Dispose()
+            }
+        }
+        # Determine if this call created the file and the download didn't complete
+        If ($Created -eq $true -And $Completed -eq $false) {
+            # Try to delete the incomplete file
+            Try {
+                [System.IO.File]::Delete($OutPath)
+                # Success
+            } Catch {
+                # Failure; say so, and the original error still stops the download
+                Write-Warning -Message ("Unable to delete the incomplete download '" + $OutPath + "': " + $_.Exception.GetBaseException().Message)
+            }
+        }
     }
 }
 
@@ -717,15 +1755,406 @@ Function Test-OZOLocalAdministrator {
     return (New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
+# Get-OZODistinguishedNameValue function; private
+Function Get-OZODistinguishedNameValue {
+    <#
+        .SYNOPSIS
+        Returns the values of one attribute in a DER-encoded distinguished name. Private.
+        .DESCRIPTION
+        Reads the encoded name itself (a SEQUENCE of SETs of SEQUENCEs of an object identifier and a value), so a value can't pass for another attribute, as a quoted value can in the name's text. It returns each value whose object identifier is Oid, in order, and nothing when there is none. It throws when the encoding is malformed, or a matching value has a string type it doesn't know, so a caller that catches the error fails closed. Windows PowerShell 5.1 has no ASN.1 reader, so this one reads only what a name needs.
+        .PARAMETER RawData
+        Specifies the encoded name, such as an X500DistinguishedName's RawData.
+        .PARAMETER Oid
+        Specifies the attribute's object identifier in dotted form, such as 2.5.4.3 for the common name (CN) or 2.5.4.10 for the organization (O).
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([String])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the encoded name.")][AllowEmptyCollection()][Byte[]]$RawData,
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the attribute's object identifier in dotted form.")][ValidatePattern('\A[0-9]+(\.[0-9]+)+\z')][String]$Oid
+    )
+    # Set up the reader of one element's header; it returns the tag and where the content starts and ends, and throws when the element runs past Limit
+    $ReadElement = {
+        Param ([Int32]$Offset,[Int32]$Limit,[Byte]$Tag)
+        # Determine if there is no room for a tag and a length, or the tag isn't the one expected
+        If ($Offset + 2 -gt $Limit -Or $RawData[$Offset] -ne $Tag) {
+            # Element is missing or of the wrong type; stop
+            throw ("The name's encoding is malformed: expected tag " + $Tag + " at byte " + $Offset + ".")
+        }
+        [Int32]$Position = $Offset + 2
+        [Int64]$Length = $RawData[$Offset + 1]
+        # Determine if the length is in the long form, in the bytes that follow
+        If ($Length -ge 0x80) {
+            [Int32]$Count = $Length -band 0x7F
+            # Determine if the long form is indefinite, too long or runs past the element
+            If ($Count -eq 0 -Or $Count -gt 4 -Or $Position + $Count -gt $Limit) {
+                # Length can't be read; stop
+                throw ("The name's encoding is malformed: a bad length at byte " + $Offset + ".")
+            }
+            $Length = 0
+            # Iterate over the length's bytes, most significant first
+            For ([Int32]$Index = 0; $Index -lt $Count; $Index++) {
+                $Length = ($Length * 256) + $RawData[$Position + $Index]
+            }
+            $Position += $Count
+        }
+        # Determine if the content runs past the element that holds it
+        If ($Position + $Length -gt $Limit) {
+            # Content is cut short; stop
+            throw ("The name's encoding is malformed: the element at byte " + $Offset + " is cut short.")
+        }
+        [PSCustomObject]@{ Start = $Position; End = [Int32]($Position + $Length) }
+    }
+    # Read the outer SEQUENCE (tag 0x30), which must be the whole of the data
+    $Name = & $ReadElement 0 $RawData.Length 0x30
+    # Determine if anything follows the name
+    If ($Name.End -ne $RawData.Length) {
+        # Data follows the name; stop
+        throw "The name's encoding is malformed: data follows the name."
+    }
+    # Iterate over the relative distinguished names, each a SET (tag 0x31)
+    For ([Int32]$SetOffset = $Name.Start; $SetOffset -lt $Name.End; $SetOffset = $Set.End) {
+        $Set = & $ReadElement $SetOffset $Name.End 0x31
+        # Iterate over the attributes in the SET, each a SEQUENCE (tag 0x30) of an object identifier and a value
+        For ([Int32]$PairOffset = $Set.Start; $PairOffset -lt $Set.End; $PairOffset = $Pair.End) {
+            $Pair = & $ReadElement $PairOffset $Set.End 0x30
+            $Identifier = & $ReadElement $Pair.Start $Pair.End 0x06
+            # Decode the object identifier: base-128 numbers, the first holding the first two arcs
+            $Arcs = [System.Collections.Generic.List[Int64]]::new()
+            [Int64]$Arc = 0
+            [Boolean]$Pending = $false
+            # Iterate over the identifier's bytes
+            For ([Int32]$Index = $Identifier.Start; $Index -lt $Identifier.End; $Index++) {
+                $Arc = ($Arc * 128) + ($RawData[$Index] -band 0x7F)
+                $Pending = (($RawData[$Index] -band 0x80) -ne 0)
+                # Determine if this byte ends a number
+                If ($Pending -eq $false) {
+                    # Number is complete; keep it
+                    $Arcs.Add($Arc)
+                    $Arc = 0
+                }
+            }
+            # Determine if the identifier is empty or ends inside a number; a number too large for Int64 has already thrown
+            If ($Arcs.Count -eq 0 -Or $Pending -eq $true) {
+                # Identifier can't be read; stop
+                throw "The name's encoding is malformed: an object identifier can't be read."
+            }
+            # Split the first number into the first two arcs, and join them all with dots
+            [Int64]$First = [Math]::Min(2,[Math]::Floor($Arcs[0] / 40))
+            [String]$Dotted = (@($First,($Arcs[0] - ($First * 40))) + @($Arcs | Select-Object -Skip 1)) -join "."
+            # Read the value, which is the rest of the SEQUENCE: one element of any tag
+            [Byte]$ValueTag = 0
+            # Determine if there is a value
+            If ($Identifier.End -lt $Pair.End) {
+                # Value is present; take its tag
+                $ValueTag = $RawData[$Identifier.End]
+            }
+            $Value = & $ReadElement $Identifier.End $Pair.End $ValueTag
+            # Determine if the value doesn't end the SEQUENCE
+            If ($Value.End -ne $Pair.End) {
+                # Something else follows the value; stop
+                throw "The name's encoding is malformed: an attribute has more than one value."
+            }
+            # Determine if this is the attribute wanted
+            If ($Dotted -eq $Oid) {
+                # Attribute is wanted; choose the decoder for its string type
+                $Encoding = Switch ($ValueTag) {
+                    0x0C { New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false,$true }
+                    0x13 { [System.Text.Encoding]::ASCII }
+                    0x16 { [System.Text.Encoding]::ASCII }
+                    0x14 { [System.Text.Encoding]::GetEncoding(28591) }
+                    0x1E { New-Object -TypeName System.Text.UnicodeEncoding -ArgumentList $true,$false,$true }
+                    0x1C { New-Object -TypeName System.Text.UTF32Encoding -ArgumentList $true,$false,$true }
+                    Default { $null }
+                }
+                # Determine if the string type is unknown
+                If ($null -eq $Encoding) {
+                    # String type is unknown; stop rather than guess
+                    throw ("The name's attribute " + $Oid + " has a string type (tag " + $ValueTag + ") that can't be read.")
+                }
+                # Return the value
+                $Encoding.GetString($RawData,$Value.Start,($Value.End - $Value.Start))
+            }
+        }
+    }
+}
+
+# Test-OZOMicrosoftSignature function
+Function Test-OZOMicrosoftSignature {
+    <#
+        .SYNOPSIS
+        Tests whether a file has a valid Authenticode signature from Microsoft Corporation.
+        .DESCRIPTION
+        The Test-OZOMicrosoftSignature function returns an object with Valid and Reason. Valid is True only when the file's Authenticode signature is Valid (the signature and its certificate chain are trusted on this computer), the signing certificate's subject has a common name (CN) in CommonName and the organization (O) Microsoft Corporation, and the certificate was issued by a certificate authority whose organization is Microsoft Corporation. Otherwise Valid is False and Reason says why, in words that fit after "because": for example, "its Authenticode signature is NotSigned." Reason is empty when Valid is True.
+        .PARAMETER Path
+        Specifies the file. Wildcards aren't expanded.
+        .PARAMETER CommonName
+        Specifies the signer common names (CN) to accept, compared whole and without regard to case. The default is Microsoft Corporation, which signs most Microsoft downloads, such as the Windows ADK and PowerShell 7. Windows' own files are signed by Microsoft Windows (and usually through a catalog), and the Windows SDK's signtool.exe by Microsoft Windows Kits Publisher.
+        .EXAMPLE
+        Test-OZOMicrosoftSignature -Path "C:\Program Files\PowerShell\7\pwsh.exe"
+        This command returns Valid True and an empty Reason.
+        .EXAMPLE
+        $Check = Test-OZOMicrosoftSignature -Path $Installer; If ($Check.Valid -eq $false) { throw ("Refusing to run the installer, because " + $Check.Reason) }
+        This command refuses an installer that isn't signed by Microsoft Corporation.
+        .EXAMPLE
+        Test-OZOMicrosoftSignature -Path $SignTool -CommonName "Microsoft Corporation","Microsoft Windows Kits Publisher"
+        This command also accepts the signer of the Windows SDK's tools.
+        .INPUTS
+        None. You can't pipe objects to this function.
+        .OUTPUTS
+        System.Management.Automation.PSCustomObject. The function returns an object with Valid (Boolean) and Reason (String).
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Test-OZOMicrosoftSignature.md
+        .NOTES
+        Windows only; on another operating system the function throws. A file that doesn't exist or whose signature can't be read returns Valid False; it doesn't throw. The names are read from the certificate's encoded subject and issuer, not from their text, where a quoted value could look like another attribute; the subject must have exactly one CN and one O, and the issuer exactly one O. The check is only as good as the trust in this computer's root certificates: a root certificate added by someone else could make a forged signature Valid. The check is made once; check the file again, or copy it somewhere only administrators can change first, if someone else could replace it before it runs.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([PSCustomObject])] Param (
+        [Parameter(Mandatory=$true,Position=0,HelpMessage="Specifies the file.")][ValidateNotNullOrEmpty()][String]$Path,
+        [Parameter(Mandatory=$false,Position=1,HelpMessage="Specifies the signer common names (CN) to accept.")][ValidateNotNullOrEmpty()][String[]]$CommonName = @("Microsoft Corporation")
+    )
+    # Determine if the operating system isn't Windows
+    If ((Test-OZOWindowsPlatform) -eq $false) {
+        # Operating system isn't Windows; stop
+        $PSCmdlet.ThrowTerminatingError((Get-OZOPlatformError -CommandName $MyInvocation.MyCommand.Name))
+    }
+    # Try to get the signature
+    Try {
+        $Signature = Get-AuthenticodeSignature -LiteralPath $Path -ErrorAction Stop
+        # Success
+    } Catch {
+        # Failure; return the reason
+        return [PSCustomObject]@{ Valid = $false; Reason = ("its Authenticode signature can't be read (" + $_.Exception.GetBaseException().Message + ").") }
+    }
+    # Get the status; Valid only when the signature and its chain are trusted
+    [String]$Status = Get-OZOPropertyValue -InputObject $Signature -Name "Status"
+    # Determine if the signature isn't valid
+    If ($Status -ne "Valid") {
+        # Signature isn't valid; return the reason
+        return [PSCustomObject]@{ Valid = $false; Reason = ("its Authenticode signature is " + $Status + ".") }
+    }
+    # Get the signer's subject and issuer as text, for the reason
+    $Signer = Get-OZOPropertyValue -InputObject $Signature -Name "SignerCertificate"
+    [String]$Subject = Get-OZOPropertyValue -InputObject $Signer -Name "Subject"
+    [String]$Issuer = Get-OZOPropertyValue -InputObject $Signer -Name "Issuer"
+    # Get the names from the certificate's encoded subject and issuer, not from the text, where a quoted value can look like another attribute; CN is 2.5.4.3 and O is 2.5.4.10
+    [String[]]$SubjectCN = @()
+    [String[]]$SubjectO = @()
+    [String[]]$IssuerO = @()
+    # Determine if there is a signer certificate
+    If ($Signer -is [System.Security.Cryptography.X509Certificates.X509Certificate2]) {
+        # Signer certificate exists; try to read its names
+        Try {
+            $SubjectCN = @(Get-OZODistinguishedNameValue -RawData $Signer.SubjectName.RawData -Oid "2.5.4.3")
+            $SubjectO = @(Get-OZODistinguishedNameValue -RawData $Signer.SubjectName.RawData -Oid "2.5.4.10")
+            $IssuerO = @(Get-OZODistinguishedNameValue -RawData $Signer.IssuerName.RawData -Oid "2.5.4.10")
+            # Success
+        } Catch {
+            # Failure; a name that can't be read is refused below
+            Write-Verbose -Message ("Unable to read the signer's names: " + $_.Exception.Message)
+            $SubjectCN = @()
+        }
+    }
+    # Get whether the subject has exactly one common name, and it is one of those accepted; -contains ignores case
+    [Boolean]$NameAccepted = ($SubjectCN.Count -eq 1 -And $CommonName -contains $SubjectCN[0])
+    # Determine if the common name isn't accepted, or the signer or issuer doesn't have exactly one organization, Microsoft Corporation
+    If ($NameAccepted -eq $false -Or $SubjectO.Count -ne 1 -Or $SubjectO[0] -ne "Microsoft Corporation" -Or $IssuerO.Count -ne 1 -Or $IssuerO[0] -ne "Microsoft Corporation") {
+        # Signer isn't accepted; return the reason
+        return [PSCustomObject]@{ Valid = $false; Reason = ("it is signed by '" + $Subject + "', issued by '" + $Issuer + "', not Microsoft Corporation.") }
+    }
+    # Signature is acceptable; return
+    return [PSCustomObject]@{ Valid = $true; Reason = "" }
+}
+
+# Test-OZOModuleSignature function
+Function Test-OZOModuleSignature {
+    <#
+        .SYNOPSIS
+        Tests the Authenticode signature of every code file in a module folder against the certificates you trust.
+        .DESCRIPTION
+        The Test-OZOModuleSignature function returns one object (Result, Path and Detail) for each code file, each link and each missing required file in the folder and its subfolders, hidden items included. A code file (.ps1, .psm1, .psd1, .ps1xml, .cdxml, .cat, .dll or .exe) passes only when its Authenticode signature is Valid, carries a timestamp, and was made by a certificate whose thumbprint is in Thumbprint. A link or junction fails, the folder itself included, and so does a required file that is missing. Other files, such as help and settings XML, aren't code that PowerShell loads, so they aren't checked. Result is Pass or Fail.
+        .PARAMETER Path
+        Specifies the module's version folder, such as C:\Program Files\WindowsPowerShell\Modules\OZO\1.10.0.
+        .PARAMETER Thumbprint
+        Specifies the SHA1 thumbprints of the signing certificates to accept. The comparison ignores case.
+        .PARAMETER RequiredFile
+        Specifies the names of the files that must be in the folder, such as OZO.psd1. The default is none.
+        .EXAMPLE
+        Test-OZOModuleSignature -Path $Folder -Thumbprint $Thumbprints -RequiredFile "OZO.psd1","OZO.psm1" | Where-Object { $_.Result -eq "Fail" }
+        This command returns only the failures; nothing means every code file passed and the required files are there.
+        .INPUTS
+        None. You can't pipe objects to this function.
+        .OUTPUTS
+        System.Management.Automation.PSCustomObject. The function returns objects with Result (Pass or Fail), Path and Detail.
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Test-OZOModuleSignature.md
+        .NOTES
+        Windows only; on another operating system the function throws. It throws when the folder can't be listed. A folder with no code files returns nothing unless RequiredFile names some, so check for the files you expect. It doesn't check the folders above Path for links. Use the result before anything loads the module, and keep the folder where only administrators can change it, because a file checked here can be replaced afterwards.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([PSCustomObject])] Param (
+        [Parameter(Mandatory=$true,Position=0,HelpMessage="Specifies the module's version folder.")][ValidateNotNullOrEmpty()][String]$Path,
+        [Parameter(Mandatory=$true,Position=1,HelpMessage="Specifies the SHA1 thumbprints of the signing certificates to accept.")][ValidateNotNullOrEmpty()][String[]]$Thumbprint,
+        [Parameter(Mandatory=$false,Position=2,HelpMessage="Specifies the names of the files that must be in the folder.")][AllowEmptyCollection()][String[]]$RequiredFile = @()
+    )
+    # Determine if the operating system isn't Windows
+    If ((Test-OZOWindowsPlatform) -eq $false) {
+        # Operating system isn't Windows; stop
+        $PSCmdlet.ThrowTerminatingError((Get-OZOPlatformError -CommandName $MyInvocation.MyCommand.Name))
+    }
+    # Set the extensions of code files, which must be signed
+    [String[]]$CodeExtensions = @(".ps1",".psm1",".psd1",".ps1xml",".cdxml",".cat",".dll",".exe")
+    # Get the folder itself, without following it if it is a link
+    $Folder = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+    # Determine if the folder itself is a link or junction
+    If (($Folder.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        # Folder is a link or junction; it fails
+        [PSCustomObject]@{ Result = "Fail"; Path = $Folder.FullName; Detail = "Link or junction" }
+    }
+    # Get everything in the folder, hidden items included
+    $Items = @(Get-ChildItem -LiteralPath $Path -Recurse -Force -ErrorAction Stop)
+    # Iterate over the items
+    ForEach ($Item in $Items) {
+        # Determine if the item is a link or junction
+        If (($Item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            # Item is a link or junction; it fails
+            [PSCustomObject]@{ Result = "Fail"; Path = $Item.FullName; Detail = "Link or junction" }
+            Continue
+        }
+        # Determine if the item is a folder or not a code file
+        If ($Item.PSIsContainer -eq $true -Or $CodeExtensions -notcontains $Item.Extension.ToLowerInvariant()) {
+            # Item is a folder or a data file; nothing to check
+            Continue
+        }
+        # Try to get the file's signature
+        Try {
+            $Signature = Get-AuthenticodeSignature -LiteralPath $Item.FullName -ErrorAction Stop
+            # Success
+        } Catch {
+            # Failure; the file fails
+            [PSCustomObject]@{ Result = "Fail"; Path = $Item.FullName; Detail = ("Unable to read the signature: " + $_.Exception.GetBaseException().Message) }
+            Continue
+        }
+        # Get the signer's thumbprint, and whether the signature is timestamped
+        $Signer = Get-OZOPropertyValue -InputObject $Signature -Name "SignerCertificate"
+        [String]$SignerThumbprint = "none"
+        # Determine if there is a signer
+        If ($null -ne $Signer) {
+            # Signer exists; get its thumbprint
+            $SignerThumbprint = [String](Get-OZOPropertyValue -InputObject $Signer -Name "Thumbprint")
+        }
+        [Boolean]$Timestamped = ($null -ne (Get-OZOPropertyValue -InputObject $Signature -Name "TimeStamperCertificate"))
+        [String]$Status = Get-OZOPropertyValue -InputObject $Signature -Name "Status"
+        # Determine if the file is validly signed, timestamped and by an accepted certificate; a missing signer never passes, even if a caller lists "none"
+        If ($Status -eq "Valid" -And $null -ne $Signer -And $Thumbprint -contains $SignerThumbprint -And $Timestamped -eq $true) {
+            # File is validly signed, timestamped and by an accepted certificate; it passes
+            [PSCustomObject]@{ Result = "Pass"; Path = $Item.FullName; Detail = ("Signed by " + $SignerThumbprint) }
+        } Else {
+            # File fails; describe its signature
+            [PSCustomObject]@{ Result = "Fail"; Path = $Item.FullName; Detail = ("Status " + $Status + "; signer " + $SignerThumbprint + "; timestamped " + $Timestamped) }
+        }
+    }
+    # Iterate over the required files
+    ForEach ($Name in $RequiredFile) {
+        # Determine if the required file is missing
+        If ((Test-Path -LiteralPath (Join-Path -Path $Path -ChildPath $Name) -PathType Leaf) -eq $false) {
+            # File is missing; it fails
+            [PSCustomObject]@{ Result = "Fail"; Path = (Join-Path -Path $Path -ChildPath $Name); Detail = "Missing" }
+        }
+    }
+}
+
+# Test-OZOProcessScript function
+Function Test-OZOProcessScript {
+    <#
+        .SYNOPSIS
+        Tests whether this PowerShell process was started to run a script with -File, and not with -NoExit.
+        .DESCRIPTION
+        The Test-OZOProcessScript function returns True when the first script named on this process's command line has the same file name as the script you give, and the command line has no -NoExit, and otherwise False. A script uses it to decide whether it may call $Host.SetShouldExit() before exit: a module loaded through #Requires can make PowerShell report exit code 0 for a -File run whatever the script passes to exit, and SetShouldExit() sets the code again, but it would also end a console that ran the script with -NoExit, or a session that dot-sourced it. The script calls SetShouldExit() and exit itself.
+        .PARAMETER ScriptPath
+        Specifies the full path of the script, usually $PSCommandPath. An empty path returns False.
+        .PARAMETER CommandLineArgument
+        Specifies this process's command-line arguments. The default is [Environment]::GetCommandLineArgs().
+        .EXAMPLE
+        If (Test-OZOProcessScript -ScriptPath $PSCommandPath) { $Host.SetShouldExit($ExitCode) }; exit $ExitCode
+        This command sets the process's exit code when this script is the process's -File target, then exits with it.
+        .INPUTS
+        None. You can't pipe objects to this function.
+        .OUTPUTS
+        System.Boolean. The function returns True if the process was started to run the script and not with -NoExit, and otherwise False.
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Test-OZOProcessScript.md
+        .NOTES
+        It compares file names only, so a script of the same name in another folder also matches. Any argument that starts with -noe, --noe or /noe counts as -NoExit, even one meant for the script.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([Boolean])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the full path of the script, usually `$PSCommandPath.")][AllowEmptyString()][String]$ScriptPath,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies this process's command-line arguments.")][AllowEmptyCollection()][AllowEmptyString()][String[]]$CommandLineArgument = [System.Environment]::GetCommandLineArgs()
+    )
+    # Determine if there is no script path
+    If ([String]::IsNullOrEmpty($ScriptPath) -eq $true) {
+        # No script path; return
+        return $false
+    }
+    # Get the first script named on the command line, which is the script that this process was started to run, if any
+    [String]$StartedScript = $CommandLineArgument | Where-Object { $_ -like "*.ps1" } | Select-Object -First 1
+    # Return whether it is this script and the process wasn't started with -NoExit
+    return ($StartedScript -match ('(^|[\\/])' + [Regex]::Escape((Split-Path -Path $ScriptPath -Leaf)) + '$') -And @($CommandLineArgument | Where-Object { $_ -match '^[-/]+noe' }).Count -eq 0)
+}
+
+# Test-OZOWow64Process function
+Function Test-OZOWow64Process {
+    <#
+        .SYNOPSIS
+        Tests whether this is a 32-bit process on 64-bit Windows.
+        .DESCRIPTION
+        The Test-OZOWow64Process function returns True when Windows is 64-bit and this PowerShell process is 32-bit (running under WOW64), and otherwise False. A script that needs 64-bit PowerShell uses it to decide whether to run again with Invoke-OZO64BitRelaunch.
+        .EXAMPLE
+        Test-OZOWow64Process
+        This command returns True in 32-bit Windows PowerShell (under SysWOW64) on 64-bit Windows, and False in 64-bit PowerShell or on 32-bit Windows.
+        .INPUTS
+        None. You can't pipe objects to this function.
+        .OUTPUTS
+        System.Boolean. The function returns True for a 32-bit process on 64-bit Windows and otherwise False.
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Test-OZOWow64Process.md
+        .NOTES
+        This isn't the opposite of Get-OZO64BitPowerShell: on 32-bit Windows, both return False.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([Boolean])] Param ()
+    # Return whether the operating system is 64-bit and this process isn't
+    return ([System.Environment]::Is64BitOperatingSystem -eq $true -And [System.Environment]::Is64BitProcess -eq $false)
+}
+
 # Export the public functions
 Export-ModuleMember -Function `
+    ConvertTo-OZOQuotedArgument,
     Get-OZO64BitPowerShell,
     Get-OZO8601Date,
+    Get-OZODesktopUserSid,
     Get-OZOHostname,
     Get-OZONumberIsOdd,
+    Get-OZOPendingReboot,
+    Get-OZOPropertyValue,
+    Get-OZORelaunchArgument,
     Get-OZOSecureRandomIndex,
+    Get-OZOUserDownloadsPath,
     Get-OZOUserInteractive,
     Get-OZOYesNo,
+    Invoke-OZO64BitRelaunch,
+    Invoke-OZOProcess,
     New-OZOSecurePassword,
+    Resolve-OZOAccountName,
+    Save-OZODownload,
     Send-OZOMail,
-    Test-OZOLocalAdministrator
+    Test-OZOLocalAdministrator,
+    Test-OZOMicrosoftSignature,
+    Test-OZOModuleSignature,
+    Test-OZOProcessScript,
+    Test-OZOWow64Process

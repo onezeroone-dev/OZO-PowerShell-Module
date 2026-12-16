@@ -26,6 +26,10 @@ W8 killed; LOG.md and KNOWLEDGE.md). Immutable releases are on (the human,
 
 None.
 
+## Development cycle 1.10.0 (open on `development`, 2026-12-15/16)
+
+Part of the Orchestrator function consolidation (`~/Git/Orchestrator/claude/plans/orchestrator-function-consolidation-plan-1.md`). Fourteen new functions moved here from OZO scripts (list in the CHANGELOG 1.10.0 row). Pshelly wrote them in two batches; PaulBlart reviewed each batch (0 critical/high/medium; all lows fixed; [plans/security-review-consolidation-A.md](plans/security-review-consolidation-A.md), [-B.md](plans/security-review-consolidation-B.md)); Commela wrote the docs; Contesta: Green and sound, 768 passed (pwsh 7.6.11) and 769 (5.1), after adding signature-check tests; Pshelly then gave three skips reasons and added a Downloads symlink test. **Not yet run:** the symlink test skips unless elevated; run the suite elevated (OZO Lab Windows client) before publishing. Caller notes for Phase 2: [plans/consolidation-notes.md](plans/consolidation-notes.md). Waits for the publication party (the human publishes); before it, Contesta re-runs the suite.
+
 ## Next steps
 
 1. **OZO-Lab raises its OZO pin** (1.8.0 today) to 1.9.1, as part of OZO

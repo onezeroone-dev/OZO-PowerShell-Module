@@ -6,7 +6,7 @@
     # Script module or binary module file associated with this manifest.
     RootModule = 'OZO.psm1'
     # Version number of this module.
-    ModuleVersion = '1.9.1'
+    ModuleVersion = '1.10.0'
     # Supported PSEditions
     CompatiblePSEditions = @('Desktop','Core')
     # ID used to uniquely identify this module
@@ -45,16 +45,30 @@
     # NestedModules = @()
     # Functions to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no functions to export.
     FunctionsToExport = @(
+        "ConvertTo-OZOQuotedArgument",
         "Get-OZO64BitPowerShell",
         "Get-OZO8601Date",
+        "Get-OZODesktopUserSid",
         "Get-OZOHostname",
         "Get-OZONumberIsOdd",
+        "Get-OZOPendingReboot",
+        "Get-OZOPropertyValue",
+        "Get-OZORelaunchArgument",
         "Get-OZOSecureRandomIndex",
+        "Get-OZOUserDownloadsPath",
         "Get-OZOUserInteractive",
         "Get-OZOYesNo",
+        "Invoke-OZO64BitRelaunch",
+        "Invoke-OZOProcess",
         "New-OZOSecurePassword",
+        "Resolve-OZOAccountName",
+        "Save-OZODownload",
         "Send-OZOMail",
-        "Test-OZOLocalAdministrator"
+        "Test-OZOLocalAdministrator",
+        "Test-OZOMicrosoftSignature",
+        "Test-OZOModuleSignature",
+        "Test-OZOProcessScript",
+        "Test-OZOWow64Process"
     )
     # Cmdlets to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no cmdlets to export.
     CmdletsToExport = @()
