@@ -47,6 +47,7 @@ list, so keep it accurate and don't remove past contributors.
 - Linny: built the Postfix test relay for the live STARTTLS tests (2026-12-08)
 - Contesta: test audit and the live TLS release gate (2026-12-08)
 - Pshelly (2026-12-08): fixed the null-credential prompt hang
+- 2026-12-15 (1.10.0): Pshelly wrote the 14 new functions, fixes and tests; PaulBlart reviewed both batches; Commela wrote help and pages; Contesta audited
 
 ## Project handoff rules
 

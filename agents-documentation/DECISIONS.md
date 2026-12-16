@@ -48,3 +48,10 @@ supersedes the old one, and note that in the old entry.
 
 - **Decision:** the README trademark line names Active Directory and Visual Studio Code; "VS Code" became "Visual Studio Code"; the `New-OZOSecurePassword` help and docs say `-RequireEachClass` meets the *character requirement* of the AD complexity rule (three of five categories) and that the rule also rejects account or full names and minimum length is separate; SECURITY.md says fixes, like the module, come with no warranty.
 - **Why:** Lawra's final check (no blockers): the old AD sentence overclaimed. The Copilot credit for 1.8.0 is left unchanged until the human confirms it (open question).
+
+## D8: Relaunch keeps Bypass; quoted values use the colon form (2026-12-15)
+
+- **Decision:** `Invoke-OZO64BitRelaunch` passes `-ExecutionPolicy Bypass` by default, as the scripts do today, with opt-in `-InheritExecutionPolicy`; Support-Doctor keeps the default. String values are passed as `-Name:"value"` (an empty value as `-Name ""`), because `-File` reads a dash-led separate value as a parameter name. `Test-OZOMicrosoftSignature` takes `-CommonName` (default `Microsoft Corporation`) because Windows and signtool use other CNs; CN and O are read from the certificate's encoded names.
+- **Alternatives:** pass the parent's policy always (changes callers' behaviour); BL's `-Name "value"` form (fails for dash-led values).
+- **Why:** backwards compatibility for the scripts; PaulBlart's L2 and batch B L3; Pshelly's tests.
+- **Revisit if:** a caller runs under an AllSigned policy that must hold in the child.

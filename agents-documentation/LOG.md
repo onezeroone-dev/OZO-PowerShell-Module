@@ -2,6 +2,13 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-15 (1.10.0 development, function consolidation)
+
+- Agents: consultant, Pshelly, PaulBlart, Commela, Contesta
+- Added 14 functions (process, relaunch, signature, download, desktop-user) from OZO scripts in two batches; version 1.10.0 on `development`.
+- PaulBlart: batch A 2 low, batch B 4 low, all fixed (batch B L4 is a rule for Phase 2 callers).
+- Contesta: Green and sound, 768 (pwsh 7) and 769 (5.1) after she added signature tests; 54 mutants in KNOWLEDGE.md. The Downloads symlink test skips unless elevated: not yet run.
+
 ## 2026-12-08 (release v1.9.1)
 
 - Agents: consultant, Contesta
