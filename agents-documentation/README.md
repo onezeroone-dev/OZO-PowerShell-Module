@@ -48,6 +48,8 @@ list, so keep it accurate and don't remove past contributors.
 - Contesta: test audit and the live TLS release gate (2026-12-08)
 - Pshelly (2026-12-08): fixed the null-credential prompt hang
 - 2026-12-15 (1.10.0): Pshelly wrote the 14 new functions, fixes and tests; PaulBlart reviewed both batches; Commela wrote help and pages; Contesta audited
+- 2026-12-16 (1.10.0): Pshelly ran the suite elevated on the lab client, the Downloads symlink test included
+- 2026-12-17 (1.10.0): Commela updated the README credits
 
 ## Project handoff rules
 
