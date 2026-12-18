@@ -17,7 +17,11 @@ Labels: **Verified** (observed or tested, with evidence) · **Inferred**
   Contesta's official run): 319 passed, 0 failed, 1 skipped, exit 0, on
   pwsh 7.6.10 and 5.1.26100 (1.9.1, 2026-12-08: 321 passed, 1 skipped); on the AD lab client over PowerShell Direct
   307 passed, 13 skipped (12 `Get-OZOUserInteractive` child-session cases
-  need a user-interactive parent), exit 0 in both editions, no hang. `Tests/ozo-tests.ps1` was retired (D3).
+  need a user-interactive parent), exit 0 in both editions, no hang.
+  **1.10.0 (2026-12-16, Contesta's official run, uncommitted):** pwsh
+  7.6.11: 768 passed, 3 skipped; 5.1.26100.10248: 769 passed, 2 skipped;
+  exit 0 in both (the extra skips are the edition-specific Save-OZODownload
+  callback tests). `Tests/ozo-tests.ps1` was retired (D3).
 - **Help edits need a test run.** `Tests/Unit/Module.Tests.ps1` reads the
   comment-based help (description, example, documentation link, every
   parameter documented, synopsis) and the README function list, so a
@@ -157,6 +161,52 @@ killed. **E10** `-eq [PSCredential]::Empty`: survived, *equivalent*.
 E3/E10 are equivalent because `[PSCredential]::new()` refuses a null or
 empty user name, so Empty is the only PSCredential with one (verified in
 both editions). Old mutants N1, C1, T1, D1, A1 rerun: all still killed.
+
+## Contesta's mutants for 1.10.0 (2026-12-16, uncommitted `development`; harness not kept)
+
+The 14 new functions. IDs carry a `C-` prefix so they don't clash with the
+sections above. Each mutant was a one-place text change in a throwaway copy
+outside the repo, run against the function's own test files in child
+processes, in pwsh 7.6.11 and 5.1.26100; results identical in both editions
+unless stated. **Killed:** quoting C-Q1 `\z` back to `$` (the L1 bug), C-Q2
+backslashes before a quote not doubled, C-Q3 trailing backslashes not
+doubled, C-Q4 NUL check removed; relaunch arguments C-R1 value passed as a
+separate `-Name "v"`, C-R2 name patterns `$` not `\z`, C-R3
+`-InheritExecutionPolicy` ignored, C-R4 `Undefined` passed on, C-R5
+collection check removed, C-R6 `-non` read as -NonInteractive; relaunch
+C-X1 marker check removed, C-X2 marker not removed, C-X3 System32 instead of
+Sysnative, C-X4 marker not set, C-X5 policy switch not forwarded; download
+C-S1 https checked on the first hop only, C-S2 only short downloads refused,
+C-S3 hash not compared, C-S4 partial file not deleted, C-S5 callback refusal
+removed (5.1 only; on 7 the tests are skipped by design), C-S6 one redirect
+too many, C-S7 auto-redirect on, C-S8 partial file kept when a length was
+sent, C-S9 SHA-1 instead of SHA-256; Microsoft signature C-G1 only NotSigned
+refused, C-G3 any CN accepted among several, C-G4 any subject O accepted,
+C-G5 issuer O not checked, C-G6 trailing data allowed, C-G8 unknown string
+type read as ASCII; module signature C-M1 timestamp not required, C-M2 no
+signer passes with "none" (I3), C-M3 folder link not checked, C-M4 item link
+not checked, C-M5 hidden files skipped, C-M6 `.exe` not checked; Downloads
+C-D1 link check removed, C-D3 SID pattern `$`, C-D4 unchecked folder only
+verbose; desktop SID C-E1 any `*\explorer.exe` accepted, C-E2 unreadable
+owner skipped instead of returning nothing, C-E3 SID format `$`, C-E4
+`-WhatIf:$false` dropped; C-P1 -NoExit ignored, C-P2 name matched as a
+suffix; C-A1 Resolve-OZOAccountName throws; C-V1 collection enumerated;
+C-B1 rename compared case-sensitively; C-I1 relative working folder passed
+raw.
+
+**Survived, then killed by tests Contesta added** to
+`Tests/Unit/Test-OZOMicrosoftSignature.Tests.ps1` (both editions): **C-G2**
+issuer accepted when any of several O values is Microsoft Corporation (two
+new cases, an issuer with a second O in either order); **C-G7** an attribute
+with a second value inside its SEQUENCE accepted (new malformed-encoding
+case, hand-built bytes).
+
+**Survived, equivalent:** **C-R7** script path quoted naively (a Windows
+file path can't contain `"` or end in `\`); **C-D5** a dangling junction
+treated as missing via `Directory.Exists` (it returns True for a dangling
+junction, verified in both editions, so the link check still runs); **C-W1**
+`Is64BitOperatingSystem` dropped from Test-OZOWow64Process (identical on
+64-bit Windows; only 32-bit Windows tells them apart, not testable here).
 
 ## Hypotheses to test
 

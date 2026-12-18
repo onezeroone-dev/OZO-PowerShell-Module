@@ -18,6 +18,21 @@ BeforeAll {
         "New-OZOSecurePassword"      = @("AsSecureString:SwitchParameter:False:False:-2147483648", "CharacterCount:Int16:False:False:0", "RequireEachClass:SwitchParameter:False:False:-2147483648", "SpecialsCount:Int16:False:False:1")
         "Send-OZOMail"               = @("AllowCustomCertificateValidation:SwitchParameter:False:False:-2147483648", "Attachments:Array:False:False:6", "Bcc:Array:False:False:2", "Body:String:True:False:5", "BodyAsHtml:SwitchParameter:False:False:-2147483648", "Cc:Array:False:False:1", "Credential:PSCredential:False:False:9", "From:String:True:False:3", "MailServer:String:True:False:7", "Port:Int32:False:False:8", "Subject:String:True:False:4", "To:Array:True:False:0", "UseSsl:SwitchParameter:False:False:-2147483648")
         "Test-OZOLocalAdministrator" = @()
+        # Added in 1.10.0
+        "ConvertTo-OZOQuotedArgument" = @("Value:String:True:True:0")
+        "Get-OZOPropertyValue"        = @("InputObject:Object:True:False:0", "Name:String:True:False:1")
+        "Get-OZORelaunchArgument"     = @("BoundParameters:Hashtable:True:False:1", "HostArgument:String[]:False:False:2", "InheritExecutionPolicy:SwitchParameter:False:False:-2147483648", "ScriptPath:String:True:False:0", "SwitchName:String[]:False:False:3", "ValueName:String[]:False:False:4")
+        "Invoke-OZO64BitRelaunch"     = @("BoundParameters:Hashtable:True:False:1", "InheritExecutionPolicy:SwitchParameter:False:False:-2147483648", "MarkerName:String:True:False:2", "MessageAction:ScriptBlock:False:False:5", "ScriptPath:String:True:False:0", "SwitchName:String[]:False:False:3", "ValueName:String[]:False:False:4")
+        "Invoke-OZOProcess"           = @("Arguments:String:False:False:1", "FilePath:String:True:False:0", "WorkingDirectory:String:False:False:2")
+        "Test-OZOProcessScript"       = @("CommandLineArgument:String[]:False:False:1", "ScriptPath:String:True:False:0")
+        "Test-OZOWow64Process"        = @()
+        "Get-OZODesktopUserSid"       = @()
+        "Get-OZOPendingReboot"        = @()
+        "Get-OZOUserDownloadsPath"    = @("Sid:String:True:True:0")
+        "Resolve-OZOAccountName"      = @("Sid:String:True:True:0")
+        "Save-OZODownload"            = @("Activity:String:False:False:2", "AllowCustomCertificateValidation:SwitchParameter:False:False:-2147483648", "ExpectedSha256:String:False:False:-2147483648", "MaximumRedirection:Int32:False:False:-2147483648", "OutFile:String:True:False:1", "ShowProgress:SwitchParameter:False:False:-2147483648", "Uri:String:True:False:0", "UserAgent:String:False:False:-2147483648")
+        "Test-OZOMicrosoftSignature"  = @("CommonName:String[]:False:False:1", "Path:String:True:False:0")
+        "Test-OZOModuleSignature"     = @("Path:String:True:False:0", "RequiredFile:String[]:False:False:2", "Thumbprint:String[]:True:False:1")
     }
     $script:CommonParameters = [System.Management.Automation.PSCmdlet]::CommonParameters + [System.Management.Automation.PSCmdlet]::OptionalCommonParameters
 }
@@ -26,11 +41,15 @@ BeforeDiscovery {
     # The exported functions, for the per-function tests
     $script:ExportedNames = @(
         "Get-OZO64BitPowerShell", "Get-OZO8601Date", "Get-OZOHostname", "Get-OZONumberIsOdd", "Get-OZOSecureRandomIndex",
-        "Get-OZOUserInteractive", "Get-OZOYesNo", "New-OZOSecurePassword", "Send-OZOMail", "Test-OZOLocalAdministrator"
+        "Get-OZOUserInteractive", "Get-OZOYesNo", "New-OZOSecurePassword", "Send-OZOMail", "Test-OZOLocalAdministrator",
+        "ConvertTo-OZOQuotedArgument", "Get-OZOPropertyValue", "Get-OZORelaunchArgument", "Invoke-OZO64BitRelaunch", "Invoke-OZOProcess",
+        "Test-OZOProcessScript", "Test-OZOWow64Process",
+        "Get-OZODesktopUserSid", "Get-OZOPendingReboot", "Get-OZOUserDownloadsPath", "Resolve-OZOAccountName", "Save-OZODownload",
+        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature"
     )
-    # The exported functions whose help once had the "See description." placeholder synopsis (finding C1, fixed in 1.9.0)
+    # The exported functions whose help once had the "See description." placeholder synopsis (finding C1, fixed in 1.9.0), and the functions added since, which must never have it
     $script:PlaceholderNames = @($script:ExportedNames | Where-Object { $_ -ne "Get-OZOSecureRandomIndex" })
-    # The exported functions the README has always listed; Get-OZOSecureRandomIndex was added in 1.9.0 and has its own test (finding C2)
+    # The exported functions the README lists; Get-OZOSecureRandomIndex was added in 1.9.0 and has its own test (finding C2)
     $script:ReadmeNames = @($script:ExportedNames | Where-Object { $_ -ne "Get-OZOSecureRandomIndex" })
 }
 
@@ -146,7 +165,11 @@ Describe "Public API" {
     }
     It "keeps the parameters of <_>" -ForEach @(
         "Get-OZO64BitPowerShell", "Get-OZO8601Date", "Get-OZOHostname", "Get-OZONumberIsOdd", "Get-OZOSecureRandomIndex",
-        "Get-OZOUserInteractive", "Get-OZOYesNo", "New-OZOSecurePassword", "Send-OZOMail", "Test-OZOLocalAdministrator"
+        "Get-OZOUserInteractive", "Get-OZOYesNo", "New-OZOSecurePassword", "Send-OZOMail", "Test-OZOLocalAdministrator",
+        "ConvertTo-OZOQuotedArgument", "Get-OZOPropertyValue", "Get-OZORelaunchArgument", "Invoke-OZO64BitRelaunch", "Invoke-OZOProcess",
+        "Test-OZOProcessScript", "Test-OZOWow64Process",
+        "Get-OZODesktopUserSid", "Get-OZOPendingReboot", "Get-OZOUserDownloadsPath", "Resolve-OZOAccountName", "Save-OZODownload",
+        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature"
     ) {
         $Command = Get-Command -Name $_ -Module OZO
         $Actual = @($Command.ParameterSets | ForEach-Object { $_.Parameters } | Where-Object { $script:CommonParameters -notcontains $_.Name } | Sort-Object -Property Name | ForEach-Object {
@@ -157,7 +180,11 @@ Describe "Public API" {
     }
     It "declares an output type for <_>" -ForEach @(
         "Get-OZO64BitPowerShell", "Get-OZO8601Date", "Get-OZOHostname", "Get-OZONumberIsOdd", "Get-OZOSecureRandomIndex",
-        "Get-OZOUserInteractive", "Get-OZOYesNo", "New-OZOSecurePassword", "Send-OZOMail", "Test-OZOLocalAdministrator"
+        "Get-OZOUserInteractive", "Get-OZOYesNo", "New-OZOSecurePassword", "Send-OZOMail", "Test-OZOLocalAdministrator",
+        "ConvertTo-OZOQuotedArgument", "Get-OZOPropertyValue", "Get-OZORelaunchArgument", "Invoke-OZO64BitRelaunch", "Invoke-OZOProcess",
+        "Test-OZOProcessScript", "Test-OZOWow64Process",
+        "Get-OZODesktopUserSid", "Get-OZOPendingReboot", "Get-OZOUserDownloadsPath", "Resolve-OZOAccountName", "Save-OZODownload",
+        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature"
     ) {
         @((Get-Command -Name $_ -Module OZO).OutputType).Count | Should -BeGreaterThan 0
     }
