@@ -2,6 +2,12 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-18 (release v1.10.0, consolidation Phase 4)
+
+- Agents: consultant (merge-release, the human approved the drafts).
+- Squash-merged `development` into `main` (PR #15, merge `8d732f4`); release v1.10.0: https://github.com/onezeroone-dev/OZO-PowerShell-Module/releases/tag/v1.10.0.
+- `development` rebuilt from `main`. Next: the human publishes to the Gallery with OZO-Publish-PowerShell 2.0.1, then the consultant verifies (`-VerifyOnly` and the Verified-Upgrade check).
+
 ## 2026-12-15 (1.10.0 development, function consolidation)
 
 - Agents: consultant, Pshelly, PaulBlart, Commela, Contesta
