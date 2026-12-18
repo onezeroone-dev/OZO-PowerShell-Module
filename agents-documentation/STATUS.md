@@ -3,8 +3,11 @@
 Last handoff: 2026-12-08 (after the 1.9.1 republish)
 
 **Released: v1.10.0** (2026-12-18, PR #15, merge `8d732f4`, https://github.com/onezeroone-dev/OZO-PowerShell-Module/releases/tag/v1.10.0),
-consolidation Phase 4. **Not yet on the PowerShell Gallery:** the human
-publishes it with OZO-Publish-PowerShell 2.0.1, then the consultant verifies.
+consolidation Phase 4. **On the PowerShell Gallery, fully signed** (the human
+published it with OZO-Publish-PowerShell 2.0.1). Verified 2026-12-18 by the
+consultant: the tool's `-VerifyOnly` (Verified) and the independent
+Verified-Upgrade check on a fresh `Save-Module` (every `.psd1`/`.psm1` signed
+by Sectigo `19427FB7...529D`; every row Pass).
 The notes below on v1.9.1 are history.
 
 **OZO 1.9.1 is released and on the PowerShell Gallery with every file
