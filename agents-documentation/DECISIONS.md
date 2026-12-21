@@ -55,3 +55,17 @@ supersedes the old one, and note that in the old entry.
 - **Alternatives:** pass the parent's policy always (changes callers' behaviour); BL's `-Name "value"` form (fails for dash-led values).
 - **Why:** backwards compatibility for the scripts; PaulBlart's L2 and batch B L3; Pshelly's tests.
 - **Revisit if:** a caller runs under an AllSigned policy that must hold in the child.
+
+## D9: A time-out stops the program's whole job object; breakaway is refused (2026-12-21)
+
+- **Decision (the human chose the job object, 2026-12-21; the human accepted Pshelly's breakaway choice the same day):** `Invoke-OZOCapturedProcess` puts the program in an unnamed Windows job object with no limits, created by `New-OZOProcessJob`, and a time-out or Ctrl+C runs `taskkill /T`, then `TerminateJobObject`, then `Kill`. A program that asks to break away from the job gets an error. If the job can't be made or assigned, it falls back to `taskkill` alone, with a verbose message.
+- **Alternatives:** narrow the docs to "programs whose parent is still running" (Contesta's other option); allow breakaway (a program could escape the time limit); kill on job close (would stop programs a normal run leaves running, which is documented behaviour); `Add-Type` for the P/Invoke (runs csc.exe through TEMP, 330 to 450 ms).
+- **Why:** `taskkill /T` misses a program whose parent has ended (B2). The type is built in memory with Reflection.Emit (25 to 90 ms, once per import). PaulBlart: no security problem; the job isn't a security boundary, and the docs say so.
+- **Revisit if:** a real caller's program needs to break away, or an endpoint product blocks the Reflection.Emit type.
+
+## D10: On 5.1, swap the private input encoding field around Process.Start (2026-12-21)
+
+- **Decision:** to stop .NET Framework writing a byte order mark into the program's standard input (B1), swap `[System.Console]._inputEncoding` for `UTF8Encoding($false)` around `Process.Start`, restore it in a `Finally`, under `Monitor.TryEnter([System.Console])` with a 10 s limit. If the lock isn't had in time, start without the swap and say so with `-Verbose`. The wait counts against `TimeoutSeconds`.
+- **Alternatives:** set `[Console]::InputEncoding` (Contesta's first idea; throws without a console and discards buffered input); `Monitor.Enter` without a limit (PaulBlart L1: can defeat the time limit and Ctrl+C).
+- **Why:** leaves no trace on the console. The 10 s limit is far above the milliseconds the lock is normally held and above the 3 s the R-2 test needs.
+- **Revisit if:** the private field disappears in a .NET Framework update (the old behaviour returns silently; the G10 tests would fail).

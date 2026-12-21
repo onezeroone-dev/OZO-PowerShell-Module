@@ -2,6 +2,21 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-21 (1.11.0: B1 and B2 fixed, ready to release)
+
+Agents: the consultant, Pshelly (fixes and tests), Contesta (two more audits), PaulBlart (new code).
+- B2: Windows job object built with Reflection.Emit (D9). B1: `[Console]._inputEncoding` swapped
+  on 5.1 under a 10 s `Monitor.TryEnter` (D10). Final run: pwsh 818 passed, 7 skipped; 5.1 822
+  passed, 3 skipped; both exit 0; Contesta: Green and sound. OZO-GitHub-Backup: 110/110 both.
+- Mutants, second audit (details in [plans/review-1.11.0-round-2.md](plans/review-1.11.0-round-2.md)):
+  killed J1, J3, J4, J6, J7, J8, A1-A4, K1-K3, K6, K7, K9, R1, R3, F1, C1-C6, C8, M2, S1,
+  E3, E6, N1, O2, O4, O5, O8, T12b, T13, T14, L2, L4, L7; survived then killed by new tests Z1
+  (re-stop), M1 (no lock), M4 (wrong lock object); accepted M3, M5, K5, T11 (5.1 only);
+  equivalent A5, J2, C7, S2; timing only J5.
+- Mutants, third and fourth runs (lock): killed Z1, M1, M4, Enter instead of TryEnter, clock after
+  the lock, limits 1000 ms, 0 and -1, no verbose message, Exit without the lock, limit 30000 ms
+  (by the L1 test's upper bound), swap when TryEnter fails (by the S1 test; Contesta: not by L1).
+
 ## 2026-12-21 (1.11.0: GPL-3.0-only)
 
 Agents: Lawra, Contesta, Commela, PaulBlart (this function only), the consultant.

@@ -98,6 +98,7 @@ Describe "Licence notice in the module" {
         $Head[0] | Should -BeExactly "# Copyright (C) 2024-2026 Andy Lievertz"
         ($Head -join "`n") | Should -Match "version 3 only \(GPL-3\.0-only\)"
         ($Head -join "`n") | Should -Match "sections 15 and 16"
+        $Head[4] | Should -BeExactly "# https://www.gnu.org/licenses/gpl-3.0.html"
         $Head[5] | Should -BeExactly "# SPDX-License-Identifier: GPL-3.0-only"
     }
 }
@@ -138,6 +139,7 @@ Describe "Module manifest" {
     }
     It "states the copyright and the GPL-3.0-only licence" -Tag "S5" {
         $script:Manifest.Copyright | Should -BeExactly "Copyright (C) 2024-2026 Andy Lievertz. Licensed under the GNU General Public License, version 3 only (GPL-3.0-only)."
+        $script:Manifest.PrivateData.PSData.LicenseUri | Should -BeExactly "https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/LICENSE"
     }
     It "ships the unmodified GPL version 3 text as the licence" {
         # SHA-256 of https://www.gnu.org/licenses/gpl-3.0.txt, which has LF line endings; Git checks LICENSE out with CRLF
@@ -237,6 +239,11 @@ Describe "Comment-based help" {
 }
 
 Describe "Documentation" {
+    It "states the GPL-3.0-only licence, with a link to it, in the README" {
+        $Readme = Get-Content -LiteralPath (Join-Path -Path $script:RepositoryRoot -ChildPath "README.md") -Raw
+        $Readme | Should -Match "version 3 only \(GPL-3\.0-only\)\]\(LICENSE\)"
+        $Readme | Should -Match "sections 15 and 16"
+    }
     It "has a documentation page for <_>" -ForEach $script:ExportedNames {
         Test-Path -LiteralPath (Join-Path -Path $script:RepositoryRoot -ChildPath ("Documentation\" + $_ + ".md")) -PathType Leaf | Should -BeTrue
     }

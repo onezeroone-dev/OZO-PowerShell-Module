@@ -1,6 +1,6 @@
 # Test audit of OZO 1.11.0 (Contesta, 2026-12-21)
 
-**Status:** In progress. Her report as written; open until B1, B2 and the missing tests are dealt with (`../STATUS.md`).
+**Status:** Done. Her report as written. B1, B2 and the missing tests were dealt with on 2026-12-21; see [the second round](review-1.11.0-round-2.md).
 
 **Verdict: Green but hollow. Not ready to release.**
 - Both editions pass.

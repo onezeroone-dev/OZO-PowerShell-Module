@@ -45,6 +45,10 @@ list, so keep it accurate and don't remove past contributors.
 - PaulBlart: security review of 1.9.0 (2026-12-07)
 - Lawra: licensing review (2026-12-07)
 - Linny: built the Postfix test relay for the live STARTTLS tests (2026-12-08)
+- Pshelly (2026-12-21): fixed B1 and B2 in Invoke-OZOCapturedProcess (job object, input encoding) and the tests from Contesta's audits
+- Contesta (2026-12-21): three audits of 1.11.0
+- PaulBlart (2026-12-21): security review of Invoke-OZOCapturedProcess and its job object code
+- Lawra (2026-12-21): GPL-3.0-only switch
 - Contesta: test audit and the live TLS release gate (2026-12-08)
 - Pshelly (2026-12-08): fixed the null-credential prompt hang
 - 2026-12-15 (1.10.0): Pshelly wrote the 14 new functions, fixes and tests; PaulBlart reviewed both batches; Commela wrote help and pages; Contesta audited
