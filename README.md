@@ -112,4 +112,4 @@ Special thanks to my employer, [Sonic Healthcare USA](https://sonichealthcareusa
 
 The maintainer wrote versions 1.0.0 to 1.7.0 of this module, and version 1.8.0 with help from GitHub Copilot in Visual Studio Code; Copilot collaborated on that version's code reviews, bug fixes, secure password generation and documentation improvements.
 
-Version 1.9.0 and later were developed with Claude (Anthropic) through Claude Code. The maintainer directed and reviewed the AI-assisted work and remains responsible for the whole module.
+Version 1.9.0 and later were developed with Claude (Anthropic) through Claude Code. The maintainer directed the AI-assisted work and remains responsible for the whole module.

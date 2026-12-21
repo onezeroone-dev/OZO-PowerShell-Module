@@ -10,9 +10,9 @@ skipped; 5.1 796 passed, 3 skipped; exit 0. PSScriptAnalyzer clean.
 
 **Not ready to release** (Contesta, 2026-12-21: "Green but hollow";
 [her report, with tests to paste in](plans/test-audit-1.11.0.md)). Next:
-1. **B2, ask the human first:** a time-out leaves a program running when the process that
-   started it has already ended (`taskkill /T` follows parent links). Fix it with a Windows
-   job object, or narrow the wording in the help, page and CHANGELOG?
+1. **B2, fix it (the human, 2026-12-21), with a Windows job object (Pshelly):** a time-out leaves
+   a program running when the process that started it has already ended (`taskkill /T` follows
+   parent links). The test to add is described under B2 in her report.
 2. **B1, bug, 5.1 only:** with a UTF-8 console, the program's standard input holds a
    byte order mark instead of being empty. Her report has a possible fix; test G10 fails today.
 3. H1, H2 and M1 to M8: fix two weak tests, add G1 to G11, and move the misplaced comment at
