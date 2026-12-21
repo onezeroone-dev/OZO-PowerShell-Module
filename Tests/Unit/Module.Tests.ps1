@@ -33,6 +33,8 @@ BeforeAll {
         "Save-OZODownload"            = @("Activity:String:False:False:2", "AllowCustomCertificateValidation:SwitchParameter:False:False:-2147483648", "ExpectedSha256:String:False:False:-2147483648", "MaximumRedirection:Int32:False:False:-2147483648", "OutFile:String:True:False:1", "ShowProgress:SwitchParameter:False:False:-2147483648", "Uri:String:True:False:0", "UserAgent:String:False:False:-2147483648")
         "Test-OZOMicrosoftSignature"  = @("CommonName:String[]:False:False:1", "Path:String:True:False:0")
         "Test-OZOModuleSignature"     = @("Path:String:True:False:0", "RequiredFile:String[]:False:False:2", "Thumbprint:String[]:True:False:1")
+        # Added in 1.11.0
+        "Invoke-OZOCapturedProcess"   = @("Arguments:String:False:False:1", "Environment:Hashtable:False:False:3", "FilePath:String:True:False:0", "TimeoutSeconds:Int32:False:False:4", "WorkingDirectory:String:False:False:2")
     }
     $script:CommonParameters = [System.Management.Automation.PSCmdlet]::CommonParameters + [System.Management.Automation.PSCmdlet]::OptionalCommonParameters
 }
@@ -45,7 +47,8 @@ BeforeDiscovery {
         "ConvertTo-OZOQuotedArgument", "Get-OZOPropertyValue", "Get-OZORelaunchArgument", "Invoke-OZO64BitRelaunch", "Invoke-OZOProcess",
         "Test-OZOProcessScript", "Test-OZOWow64Process",
         "Get-OZODesktopUserSid", "Get-OZOPendingReboot", "Get-OZOUserDownloadsPath", "Resolve-OZOAccountName", "Save-OZODownload",
-        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature"
+        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature",
+        "Invoke-OZOCapturedProcess"
     )
     # The exported functions whose help once had the "See description." placeholder synopsis (finding C1, fixed in 1.9.0), and the functions added since, which must never have it
     $script:PlaceholderNames = @($script:ExportedNames | Where-Object { $_ -ne "Get-OZOSecureRandomIndex" })
@@ -169,7 +172,8 @@ Describe "Public API" {
         "ConvertTo-OZOQuotedArgument", "Get-OZOPropertyValue", "Get-OZORelaunchArgument", "Invoke-OZO64BitRelaunch", "Invoke-OZOProcess",
         "Test-OZOProcessScript", "Test-OZOWow64Process",
         "Get-OZODesktopUserSid", "Get-OZOPendingReboot", "Get-OZOUserDownloadsPath", "Resolve-OZOAccountName", "Save-OZODownload",
-        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature"
+        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature",
+        "Invoke-OZOCapturedProcess"
     ) {
         $Command = Get-Command -Name $_ -Module OZO
         $Actual = @($Command.ParameterSets | ForEach-Object { $_.Parameters } | Where-Object { $script:CommonParameters -notcontains $_.Name } | Sort-Object -Property Name | ForEach-Object {
@@ -184,7 +188,8 @@ Describe "Public API" {
         "ConvertTo-OZOQuotedArgument", "Get-OZOPropertyValue", "Get-OZORelaunchArgument", "Invoke-OZO64BitRelaunch", "Invoke-OZOProcess",
         "Test-OZOProcessScript", "Test-OZOWow64Process",
         "Get-OZODesktopUserSid", "Get-OZOPendingReboot", "Get-OZOUserDownloadsPath", "Resolve-OZOAccountName", "Save-OZODownload",
-        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature"
+        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature",
+        "Invoke-OZOCapturedProcess"
     ) {
         @((Get-Command -Name $_ -Module OZO).OutputType).Count | Should -BeGreaterThan 0
     }

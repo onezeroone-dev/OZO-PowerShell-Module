@@ -147,4 +147,5 @@ The function returns the program's exit code.
 ## Related Links
 
 - [ConvertTo-OZOQuotedArgument](ConvertTo-OZOQuotedArgument.md)
+- [Invoke-OZOCapturedProcess](Invoke-OZOCapturedProcess.md)
 - [ProcessStartInfo class (Microsoft .NET documentation)](https://learn.microsoft.com/dotnet/api/system.diagnostics.processstartinfo)

@@ -6,7 +6,7 @@
     # Script module or binary module file associated with this manifest.
     RootModule = 'OZO.psm1'
     # Version number of this module.
-    ModuleVersion = '1.10.0'
+    ModuleVersion = '1.11.0'
     # Supported PSEditions
     CompatiblePSEditions = @('Desktop','Core')
     # ID used to uniquely identify this module
@@ -59,6 +59,7 @@
         "Get-OZOUserInteractive",
         "Get-OZOYesNo",
         "Invoke-OZO64BitRelaunch",
+        "Invoke-OZOCapturedProcess",
         "Invoke-OZOProcess",
         "New-OZOSecurePassword",
         "Resolve-OZOAccountName",

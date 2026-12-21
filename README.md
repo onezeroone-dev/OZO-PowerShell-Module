@@ -54,6 +54,7 @@ Use `Get-Help <function name> -Full` for the full help in the console.
 | [Get-OZOUserInteractive](Documentation/Get-OZOUserInteractive.md) | Tests whether the PowerShell session is user-interactive. |
 | [Get-OZOYesNo](Documentation/Get-OZOYesNo.md) | Prompts the user for a yes or no answer. |
 | [Invoke-OZO64BitRelaunch](Documentation/Invoke-OZO64BitRelaunch.md) | Runs a script again in 64-bit Windows PowerShell and returns that run's exit code and the messages to log. |
+| [Invoke-OZOCapturedProcess](Documentation/Invoke-OZOCapturedProcess.md) | Runs a program without a window, and returns its exit code and output, with an optional time limit. |
 | [Invoke-OZOProcess](Documentation/Invoke-OZOProcess.md) | Starts a program in this console, waits for it to finish and returns its exit code. |
 | [New-OZOSecurePassword](Documentation/New-OZOSecurePassword.md) | Generates a random password. |
 | [Resolve-OZOAccountName](Documentation/Resolve-OZOAccountName.md) | Translates a security identifier (SID) to an account name, or returns the SID when it can't. |
