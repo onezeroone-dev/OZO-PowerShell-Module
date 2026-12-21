@@ -96,8 +96,9 @@ Describe "Licence notice in the module" {
     It "starts OZO.psm1 with the copyright line and ends the header with the SPDX identifier" {
         $Head = @(Get-Content -LiteralPath $script:Psm1Path -TotalCount 6)
         $Head[0] | Should -BeExactly "# Copyright (C) 2024-2026 Andy Lievertz"
-        ($Head -join "`n") | Should -Match "version 2 only \(GPL-2\.0-only\)"
-        $Head[5] | Should -BeExactly "# SPDX-License-Identifier: GPL-2.0-only"
+        ($Head -join "`n") | Should -Match "version 3 only \(GPL-3\.0-only\)"
+        ($Head -join "`n") | Should -Match "sections 15 and 16"
+        $Head[5] | Should -BeExactly "# SPDX-License-Identifier: GPL-3.0-only"
     }
 }
 
@@ -135,8 +136,19 @@ Describe "Module manifest" {
     It "has no HelpInfoURI, which Update-Help would fail on" -Tag "S8" {
         $script:Manifest.ContainsKey("HelpInfoURI") | Should -BeFalse
     }
-    It "states the copyright and the GPL-2.0-only licence" -Tag "S5" {
-        $script:Manifest.Copyright | Should -BeExactly "Copyright (C) 2024-2026 Andy Lievertz. Licensed under the GNU General Public License, version 2 only (GPL-2.0-only)."
+    It "states the copyright and the GPL-3.0-only licence" -Tag "S5" {
+        $script:Manifest.Copyright | Should -BeExactly "Copyright (C) 2024-2026 Andy Lievertz. Licensed under the GNU General Public License, version 3 only (GPL-3.0-only)."
+    }
+    It "ships the unmodified GPL version 3 text as the licence" {
+        # SHA-256 of https://www.gnu.org/licenses/gpl-3.0.txt, which has LF line endings; Git checks LICENSE out with CRLF
+        $Text = [System.IO.File]::ReadAllText((Join-Path -Path $script:RepositoryRoot -ChildPath "OZO\LICENSE")) -replace "`r`n", "`n"
+        $Sha256 = [System.Security.Cryptography.SHA256]::Create()
+        Try {
+            $Hash = [System.BitConverter]::ToString($Sha256.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Text))) -replace "-", ""
+        } Finally {
+            $Sha256.Dispose()
+        }
+        $Hash | Should -Be "3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986"
     }
     It "ships the licence in the module folder, identical to the repository's, and lists every module file" {
         $Licence = Join-Path -Path $script:RepositoryRoot -ChildPath "OZO\LICENSE"

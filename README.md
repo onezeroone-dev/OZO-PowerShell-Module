@@ -102,7 +102,7 @@ To report a security problem, follow the [OZO security policy](SECURITY.md).
 ## License
 Copyright (C) 2024-2026 Andy Lievertz.
 
-This module is free software, released under the [GNU General Public License, version 2 only (GPL-2.0-only)](LICENSE). It comes with no warranty, to the extent permitted by law; see sections 11 and 12 of the licence.
+This module is free software, released under the [GNU General Public License, version 3 only (GPL-3.0-only)](LICENSE). It comes with no warranty, to the extent permitted by law; see sections 15 and 16 of the licence.
 
 ## Trademarks
 Microsoft, Active Directory, PowerShell, Visual Studio Code and Windows are trademarks of the Microsoft group of companies. Claude and Claude Code are trademarks of Anthropic. GitHub and GitHub Copilot are trademarks of GitHub, Inc. This project isn't affiliated with, sponsored by or endorsed by any of these organisations; their names are used only to identify the software that the module works with or was built with.

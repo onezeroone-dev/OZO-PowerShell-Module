@@ -1,9 +1,9 @@
 # Copyright (C) 2024-2026 Andy Lievertz
 # This module is free software, released under the GNU General Public License,
-# version 2 only (GPL-2.0-only). It comes with no warranty, to the extent permitted
-# by law; see sections 11 and 12 of the licence:
-# https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
-# SPDX-License-Identifier: GPL-2.0-only
+# version 3 only (GPL-3.0-only). It comes with no warranty, to the extent permitted
+# by law; see sections 15 and 16 of the licence:
+# https://www.gnu.org/licenses/gpl-3.0.html
+# SPDX-License-Identifier: GPL-3.0-only
 
 # Report uninitialised variables, missing properties and other mistakes in this module's own code
 Set-StrictMode -Version Latest
