@@ -1,13 +1,12 @@
 # Status: resume here
 
-Last handoff: 2026-12-21 (1.11.0 ready to release; waits for the human)
+Last handoff: 2026-12-21 (1.11.0 released on GitHub; Gallery publish waits for the human)
 
-**1.11.0 is finished on `development` and ready to release, not released.**
-It adds `Invoke-OZOCapturedProcess`, which OZO-GitHub-Backup 1.0.0 needs, and
-switches the licence to GPL-3.0-only (Lawra, 2026-12-21). Both bugs from
-Contesta's first audit are fixed (Pshelly): B2, a time-out now also stops a
-program whose parent has ended (Windows job object, D9); B1, on 5.1 the
-program's standard input is truly empty with a UTF-8 or UTF-16 console (D10).
+**1.11.0 is merged and released on GitHub** (PR #16, `8ec8f2a`,
+[v1.11.0](https://github.com/onezeroone-dev/OZO-PowerShell-Module/releases/tag/v1.11.0)),
+**not yet on the Gallery.** It adds `Invoke-OZOCapturedProcess`, which
+OZO-GitHub-Backup 1.0.0 needs, and switches the licence to GPL-3.0-only.
+B2 (job object, D9) and B1 (empty stdin on 5.1, D10) were fixed before release.
 
 **Reviews, all 2026-12-21:**
 - **Contesta, final official run: Green and sound, ready to release.**
@@ -29,15 +28,13 @@ signed; verified with `-VerifyOnly` and the Verified-Upgrade check.
 
 ## Blocker
 
-None. Releasing needs the human's approval.
+None. The Gallery publish is the human's step.
 
 ## Next steps
 
-1. **Ask the human to approve `merge-release` for 1.11.0.** Before it, set the
-   CHANGELOG 1.11.0 date to the release day, and check that the README
-   Acknowledgements credit covers 1.11.0. Then the human signs and publishes
-   with OZO-Publish-PowerShell (2.0.1 or later), and the consultant verifies
-   (`-VerifyOnly` and the Verified-Upgrade check, as for 1.10.0).
+1. **The human signs and publishes 1.11.0** with OZO-Publish-PowerShell (2.0.1
+   or later); then the consultant verifies (`-VerifyOnly` and the
+   Verified-Upgrade check, as for 1.10.0).
 2. Then OZO-GitHub-Backup
    (`../../OZO-GitHub-Backup/agents-documentation/STATUS.md`): go public
    and release, each after asking the human.

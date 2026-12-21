@@ -2,6 +2,13 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-21 (1.11.0 merged and released)
+
+Agents: the consultant.
+- PR #16 squash-merged as `8ec8f2a`; release v1.11.0 at that commit:
+  https://github.com/onezeroone-dev/OZO-PowerShell-Module/releases/tag/v1.11.0
+- `development` rebuilt from `main`. Next: the human signs and publishes; the consultant verifies.
+
 ## 2026-12-21 (1.11.0: B1 and B2 fixed, ready to release)
 
 Agents: the consultant, Pshelly (fixes and tests), Contesta (two more audits), PaulBlart (new code).
