@@ -1,13 +1,34 @@
 # Status: resume here
 
-Last handoff: 2026-12-08 (after the 1.9.1 republish)
+Last handoff: 2026-12-21 (1.11.0: licence switched, audit found two bugs)
 
 **1.11.0 is built on `development`, not released** (2026-12-21). It adds
 `Invoke-OZOCapturedProcess`, which OZO-GitHub-Backup 1.0.0 needs, so it must be
 released first. **Licence: GPL-3.0-only from 1.11.0** (Lawra, 2026-12-21: no
 blocker, and nothing else has to switch first). Suite: pwsh 795 passed, 4
-skipped; 5.1 796 passed, 3 skipped; exit 0. Still to do: Contesta's audit of the
-new function, Commela, then `merge-release`, which the human must approve.
+skipped; 5.1 796 passed, 3 skipped; exit 0. PSScriptAnalyzer clean.
+
+**Not ready to release** (Contesta, 2026-12-21: "Green but hollow";
+[her report, with tests to paste in](plans/test-audit-1.11.0.md)). Next:
+1. **B2, ask the human first:** a time-out leaves a program running when the process that
+   started it has already ended (`taskkill /T` follows parent links). Fix it with a Windows
+   job object, or narrow the wording in the help, page and CHANGELOG?
+2. **B1, bug, 5.1 only:** with a UTF-8 console, the program's standard input holds a
+   byte order mark instead of being empty. Her report has a possible fix; test G10 fails today.
+3. H1, H2 and M1 to M8: fix two weak tests, add G1 to G11, and move the misplaced comment at
+   `OZO/OZO.psm1:999`.
+4. Commela's review is done (2026-12-21); apply her text:
+   - CHANGELOG 1.11.0, from "Changed:": "the module's licence is now the GNU General Public
+     License, version 3 only (GPL-3.0-only), instead of version 2 only (GPL-2.0-only). Earlier
+     versions keep the licence they were released with."
+   - `-TimeoutSeconds` (page and help): "Specifies how many seconds the program may run before
+     it is stopped, up to 2147483. The default, 0, means no limit."
+   - Help `.NOTES`: say, as the page does, that it throws a System.ArgumentException when
+     WorkingDirectory isn't a file system folder or an Environment name isn't valid.
+   - README: "License" as the heading but "licence" in the text; pick one.
+5. Contesta again, then `merge-release`, which the human must approve.
+
+PaulBlart found no security problem in this function as OZO-GitHub-Backup uses it (2026-12-21).
 
 **Released: v1.10.0** (2026-12-18, PR #15, merge `8d732f4`, https://github.com/onezeroone-dev/OZO-PowerShell-Module/releases/tag/v1.10.0),
 consolidation Phase 4. **On the PowerShell Gallery, fully signed** (the human
@@ -39,7 +60,7 @@ W8 killed; LOG.md and KNOWLEDGE.md). Immutable releases are on (the human,
 
 ## Blocker
 
-None.
+For 1.11.0: the audit findings above.
 
 ## Development cycle 1.10.0 (open on `development`, 2026-12-15/16)
 

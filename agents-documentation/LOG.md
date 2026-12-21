@@ -4,12 +4,14 @@ Newest first. Use 3–6 lines per session.
 
 ## 2026-12-21 (1.11.0: GPL-3.0-only)
 
-Agents: Lawra, the consultant.
+Agents: Lawra, Contesta, Commela, PaulBlart (this function only), the consultant.
 - Switched from GPL-2.0-only to GPL-3.0-only: both `LICENSE` files, manifest, module header,
   README, CHANGELOG. A new test checks the module's `LICENSE` against the official text's hash.
 - Lawra: neither module needs the other, OZOLogger (still GPL-2.0-only) isn't a blocker, and the
   published scripts that require OZO can switch at their own next releases.
 - Suite: pwsh 795 passed, 4 skipped; 5.1 796 passed, 3 skipped.
+- Contesta: "Green but hollow", two bugs (B1, B2); mutant IDs and results in
+  [her report](plans/test-audit-1.11.0.md). No code fixed yet.
 
 ## 2026-12-21 (1.11.0: Invoke-OZOCapturedProcess)
 
