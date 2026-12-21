@@ -136,6 +136,40 @@ checks). What this repo's tests rely on:
 - **`Out-String` wraps at the host width** (99 columns under PowerShell
   Direct): help tests use `Out-String -Width 4096`. **Verified** 2026-12-08.
 
+- **`Invoke-OZOCapturedProcess` stops a tree in two ways, and needs both.**
+  `taskkill /T` runs first, while the parent links are intact; then
+  `TerminateJobObject` stops programs whose parent has ended. **Verified**
+  2026-12-21 (Pshelly), 7.6.11 and 5.1.26100: removing either one fails a
+  test.
+  - The program is assigned to the job just after `Process.Start`: about 1 to
+    2 ms, 12 to 17 ms on the first call; `cmd.exe` took at least 26 ms to start
+    a child. A child started in that gap is outside the job, but `taskkill`
+    still finds it while the program runs. What can escape is a program below
+    such an early child, once that child has ended. Never seen in 68 tries.
+  - The job has no limits on purpose. Kill-on-close would stop a program that
+    was meant to keep running, and allowing breakaway would let a program
+    escape the time limit.
+  - `New-OZOProcessJob` builds its Windows calls in memory with
+    `Reflection.Emit`, not `Add-Type`, and returns nothing on any failure; the
+    function then relies on `taskkill` alone.
+- **In 5.1 its standard input is kept empty by swapping the private field
+  `System.Console._inputEncoding`** around `Process.Start`, under a lock on
+  `[System.Console]`. Don't change this to `[Console]::InputEncoding`: see
+  "byte order mark" in the shared `powershell-pitfalls.md`.
+  - The lock waits at most 10 s (`Monitor.TryEnter`, `$LockMilliseconds`),
+    then the program starts without the swap and a verbose message says so
+    (cost: its input may start with a byte order mark). A runspace holds the
+    lock only while it starts a program, so a longer wait means something
+    else holds it and may never let go; `Monitor.Enter` hung the call, and
+    pipeline stop with it (PaulBlart's L1, 2026-12-21). The time limit's
+    clock starts before the lock, so the wait counts against
+    `TimeoutSeconds`. Keep the limit well above 3 s: Contesta's test holds
+    the lock for about 3 s and expects the call still to be waiting.
+    **Verified** 2026-12-21 (Pshelly), 5.1.26100: the old `Monitor.Enter`
+    hadn't returned after 60 s; the test "starts the program anyway ...
+    never releases the input encoding" kills it and a clock started after
+    the lock.
+
 ## Contesta's mutants (2026-12-08, at acde747; harness not kept)
 
 All killed by `Send-OZOMail.Tests.ps1` and `Module.Tests.ps1` (pwsh 7; N1,

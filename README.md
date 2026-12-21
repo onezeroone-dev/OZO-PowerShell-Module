@@ -54,6 +54,7 @@ Use `Get-Help <function name> -Full` for the full help in the console.
 | [Get-OZOUserInteractive](Documentation/Get-OZOUserInteractive.md) | Tests whether the PowerShell session is user-interactive. |
 | [Get-OZOYesNo](Documentation/Get-OZOYesNo.md) | Prompts the user for a yes or no answer. |
 | [Invoke-OZO64BitRelaunch](Documentation/Invoke-OZO64BitRelaunch.md) | Runs a script again in 64-bit Windows PowerShell and returns that run's exit code and the messages to log. |
+| [Invoke-OZOCapturedProcess](Documentation/Invoke-OZOCapturedProcess.md) | Runs a program without a window, and returns its exit code and output, with an optional time limit. |
 | [Invoke-OZOProcess](Documentation/Invoke-OZOProcess.md) | Starts a program in this console, waits for it to finish and returns its exit code. |
 | [New-OZOSecurePassword](Documentation/New-OZOSecurePassword.md) | Generates a random password. |
 | [Resolve-OZOAccountName](Documentation/Resolve-OZOAccountName.md) | Translates a security identifier (SID) to an account name, or returns the SID when it can't. |
@@ -101,7 +102,7 @@ To report a security problem, follow the [OZO security policy](SECURITY.md).
 ## License
 Copyright (C) 2024-2026 Andy Lievertz.
 
-This module is free software, released under the [GNU General Public License, version 2 only (GPL-2.0-only)](LICENSE). It comes with no warranty, to the extent permitted by law; see sections 11 and 12 of the licence.
+This module is free software, released under the [GNU General Public License, version 3 only (GPL-3.0-only)](LICENSE). It comes with no warranty, to the extent permitted by law; see sections 15 and 16 of the license.
 
 ## Trademarks
 Microsoft, Active Directory, PowerShell, Visual Studio Code and Windows are trademarks of the Microsoft group of companies. Claude and Claude Code are trademarks of Anthropic. GitHub and GitHub Copilot are trademarks of GitHub, Inc. This project isn't affiliated with, sponsored by or endorsed by any of these organisations; their names are used only to identify the software that the module works with or was built with.
@@ -111,4 +112,4 @@ Special thanks to my employer, [Sonic Healthcare USA](https://sonichealthcareusa
 
 The maintainer wrote versions 1.0.0 to 1.7.0 of this module, and version 1.8.0 with help from GitHub Copilot in Visual Studio Code; Copilot collaborated on that version's code reviews, bug fixes, secure password generation and documentation improvements.
 
-Versions 1.9.0 and 1.10.0 were developed with Claude (Anthropic) through Claude Code, working as a consultant alongside the agents Pshelly (PowerShell review, tests and code changes, including the functions added in 1.10.0, adapted from other OZO scripts), Commela (comments and documentation), PaulBlart (security reviews), Lawra (licensing review), Linny (the mail relay for the live encryption tests) and Contesta (test audits and the live encryption tests). The consultant and the agents are all Claude, run with different instructions. The maintainer directed and reviewed all of this work and remains responsible for it.
+Version 1.9.0 and later were developed with Claude (Anthropic) through Claude Code. The maintainer directed the AI-assisted work and remains responsible for the whole module.

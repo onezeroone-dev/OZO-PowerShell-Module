@@ -26,11 +26,17 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
 - [x] **M4: Automated test suite** (2026-12-08): Pester suite (319 tests)
   replaced the smoke script; live STARTTLS gate 9/9; Contesta's official
   run and audit Green and sound (13 of 13 mutants killed).
-- [ ] **M5: Release 1.9.0**: every gate passed 2026-12-08; waits for the
-  human's go-ahead for merge-release, then the human signs and publishes.
+- [x] **M5: Release 1.9.0** (2026-12-08): released, and replaced by 1.9.1
+  the same day (signed manifest). 1.10.0 followed on 2026-12-18.
+- [ ] **M6: Release 1.11.0** (`Invoke-OZOCapturedProcess`, GPL-3.0-only):
+  every review passed 2026-12-21 ([first audit](plans/test-audit-1.11.0.md),
+  [second round](plans/review-1.11.0-round-2.md)); waits for the human's
+  go-ahead for merge-release, then the human signs and publishes.
 
 ## Plan variants
 
 | Plan file | Status | Notes |
 |---|---|---|
 | `plans/ozo-powershell-module-onboarding-plan-1.md` | Selected | Onboarding plan written by Pshelly, 2026-12-04 |
+| `plans/test-audit-1.11.0.md` | Done | Contesta's first 1.11.0 audit (report, not a plan) |
+| `plans/review-1.11.0-round-2.md` | Done | Second 1.11.0 audit and PaulBlart's review (report, not a plan) |

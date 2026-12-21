@@ -6,7 +6,7 @@
     # Script module or binary module file associated with this manifest.
     RootModule = 'OZO.psm1'
     # Version number of this module.
-    ModuleVersion = '1.10.0'
+    ModuleVersion = '1.11.0'
     # Supported PSEditions
     CompatiblePSEditions = @('Desktop','Core')
     # ID used to uniquely identify this module
@@ -16,7 +16,7 @@
     # Company or vendor of this module
     CompanyName = 'One Zero One'
     # Copyright statement for this module
-    Copyright = 'Copyright (C) 2024-2026 Andy Lievertz. Licensed under the GNU General Public License, version 2 only (GPL-2.0-only).'
+    Copyright = 'Copyright (C) 2024-2026 Andy Lievertz. Licensed under the GNU General Public License, version 3 only (GPL-3.0-only).'
     # Description of the functionality provided by this module
     Description = 'One Zero One custom functions with few (or no) dependencies that do not fit into a more specific module. Windows only: Windows PowerShell 5.1 and PowerShell 7.'
     # Minimum version of the Windows PowerShell engine required by this module
@@ -59,6 +59,7 @@
         "Get-OZOUserInteractive",
         "Get-OZOYesNo",
         "Invoke-OZO64BitRelaunch",
+        "Invoke-OZOCapturedProcess",
         "Invoke-OZOProcess",
         "New-OZOSecurePassword",
         "Resolve-OZOAccountName",

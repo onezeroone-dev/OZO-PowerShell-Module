@@ -1,9 +1,9 @@
 # Copyright (C) 2024-2026 Andy Lievertz
 # This module is free software, released under the GNU General Public License,
-# version 2 only (GPL-2.0-only). It comes with no warranty, to the extent permitted
-# by law; see sections 11 and 12 of the licence:
-# https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
-# SPDX-License-Identifier: GPL-2.0-only
+# version 3 only (GPL-3.0-only). It comes with no warranty, to the extent permitted
+# by law; see sections 15 and 16 of the licence:
+# https://www.gnu.org/licenses/gpl-3.0.html
+# SPDX-License-Identifier: GPL-3.0-only
 
 # Report uninitialised variables, missing properties and other mistakes in this module's own code
 Set-StrictMode -Version Latest
@@ -996,6 +996,344 @@ Function Invoke-OZO64BitRelaunch {
     return [PSCustomObject]@{ ExitCode = $ExitCode; Messages = $Messages.ToArray() }
 }
 
+# Private function; returns a working folder as a full path, because a process would resolve a relative path from its own working folder rather than the PowerShell location
+Function Resolve-OZOWorkingDirectory {
+    # Parameters
+    [CmdLetBinding()] [OutputType([String])] Param (
+        [Parameter(Mandatory=$true)][String]$WorkingDirectory
+    )
+    $Folder = Get-Item -LiteralPath $WorkingDirectory -Force -ErrorAction Stop
+    # Determine if it isn't a file system folder
+    If ($Folder -isnot [System.IO.DirectoryInfo]) {
+        # It isn't a folder; stop
+        throw [System.ArgumentException]::new(("The working directory is not a folder: " + $WorkingDirectory),"WorkingDirectory")
+    }
+    # It is a folder; return its full path
+    return $Folder.FullName
+}
+
+# The type that calls the Windows job object functions; New-OZOProcessJob builds it on first use
+$script:OZOProcessJobType = $null
+# Private function; creates a Windows job object, which keeps track of every program that a program in it starts, or returns nothing when that isn't possible. Closing its handle stops nothing
+Function New-OZOProcessJob {
+    # Parameters
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute("PSUseShouldProcessForStateChangingFunctions","",Justification="Private helper that only creates an empty, unnamed job object in memory")]
+    [CmdLetBinding()] [OutputType([PSCustomObject])] Param ()
+    # Try to create the job object
+    Try {
+        # Determine if the type hasn't been built since this module was imported
+        If ($null -eq $script:OZOProcessJobType) {
+            # Type hasn't been built; build it in memory, because in Windows PowerShell 5.1 Add-Type runs a compiler that writes to the temporary folder
+            $Assembly = [System.Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly([System.Reflection.AssemblyName]::new("OZO.ProcessJob"),[System.Reflection.Emit.AssemblyBuilderAccess]::Run)
+            $Builder = $Assembly.DefineDynamicModule("OZO.ProcessJob").DefineType("OZO.ProcessJob",[System.Reflection.TypeAttributes]"Public,Abstract,Sealed")
+            # SafeWaitHandle closes any kind of Windows handle with CloseHandle, even if this code never gets to dispose of it
+            $Functions = @(
+                @{ Name = "CreateJobObjectW"; Returns = [Microsoft.Win32.SafeHandles.SafeWaitHandle]; Takes = [Type[]]@([IntPtr],[IntPtr]) }
+                @{ Name = "AssignProcessToJobObject"; Returns = [Boolean]; Takes = [Type[]]@([Microsoft.Win32.SafeHandles.SafeWaitHandle],[IntPtr]) }
+                @{ Name = "TerminateJobObject"; Returns = [Boolean]; Takes = [Type[]]@([Microsoft.Win32.SafeHandles.SafeWaitHandle],[UInt32]) }
+            )
+            # Iterate over the Windows functions
+            ForEach ($Function in $Functions) {
+                $Method = $Builder.DefinePInvokeMethod($Function.Name,"kernel32.dll",[System.Reflection.MethodAttributes]"Public,Static,PinvokeImpl",[System.Reflection.CallingConventions]::Standard,$Function.Returns,$Function.Takes,[System.Runtime.InteropServices.CallingConvention]::Winapi,[System.Runtime.InteropServices.CharSet]::Unicode)
+                $Method.SetImplementationFlags([System.Reflection.MethodImplAttributes]::PreserveSig)
+            }
+            $script:OZOProcessJobType = $Builder.CreateType()
+        }
+        # Create the job object, with no name and no limits: a program in it can't break away, and closing the handle stops nothing
+        $Handle = $script:OZOProcessJobType::CreateJobObjectW([IntPtr]::Zero,[IntPtr]::Zero)
+        # Determine if Windows refused
+        If ($Handle.IsInvalid -eq $true) {
+            # Windows refused; carry on without a job object
+            $Handle.Dispose()
+            Write-Verbose -Message "Windows didn't create a job object."
+            return $null
+        }
+        # Call the assignment once without a process, which does nothing, so that the real call is quick
+        $null = $script:OZOProcessJobType::AssignProcessToJobObject($Handle,[IntPtr]::Zero)
+        # Return the job object
+        return [PSCustomObject]@{ Type = $script:OZOProcessJobType; Handle = $Handle }
+    } Catch {
+        # Failure; carry on without a job object
+        Write-Verbose -Message ("Unable to create a job object. " + $_.Exception.Message)
+        return $null
+    }
+}
+
+# Private function; stops a process and everything it started. It uses .NET and the job object's ready-made type only, because it also runs while PowerShell is stopping (Ctrl+C)
+Function Stop-OZOProcessTree {
+    # Parameters
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute("PSUseShouldProcessForStateChangingFunctions","",Justification="Private helper that only stops a program its caller started")]
+    [CmdLetBinding()] [OutputType([Void])] Param (
+        [Parameter(Mandatory=$true)][System.Diagnostics.Process]$Process,
+        [Parameter(Mandatory=$false)][AllowNull()][PSCustomObject]$Job
+    )
+    # Try to stop the tree with taskkill, by full path; Process.Kill can't stop child processes in Windows PowerShell 5.1. It comes before the job object, because it follows the links from parent to child and so needs the parents alive
+    Try {
+        $KillInfo = [System.Diagnostics.ProcessStartInfo]::new([System.IO.Path]::Combine([Environment]::GetFolderPath("System"),"taskkill.exe"),("/T /F /PID " + $Process.Id))
+        $KillInfo.UseShellExecute = $false
+        $KillInfo.CreateNoWindow = $true
+        # Redirect its messages without reading them; they are far too short to fill a pipe
+        $KillInfo.RedirectStandardOutput = $true
+        $KillInfo.RedirectStandardError = $true
+        $Killer = [System.Diagnostics.Process]::Start($KillInfo)
+        $null = $Killer.WaitForExit(15000)
+        $Killer.Dispose()
+    } Catch {
+        # Failure; carry on, because the program itself is stopped below
+        $null = $_
+    }
+    # Try to stop every program in the job object, including those whose parent has ended, which taskkill can't find
+    Try {
+        # Determine if there is a job object
+        If ($null -ne $Job) {
+            # There is a job object; stop its programs
+            $null = $Job.Type::TerminateJobObject($Job.Handle,1)
+        }
+    } Catch {
+        # Failure; carry on, because the program itself is stopped below
+        $null = $_
+    }
+    # Try to stop the program itself, in case neither could
+    Try {
+        # Determine if the program is still running
+        If ($Process.WaitForExit(1000) -eq $false) {
+            # Program is still running; stop it
+            $Process.Kill()
+            $null = $Process.WaitForExit(5000)
+        }
+    } Catch {
+        # Failure; the program ended in the meantime, or Windows refused
+        $null = $_
+    }
+}
+
+# Invoke-OZOCapturedProcess function
+Function Invoke-OZOCapturedProcess {
+    <#
+        .SYNOPSIS
+        Runs a program without a window, and returns its exit code and output, with an optional time limit.
+        .DESCRIPTION
+        The Invoke-OZOCapturedProcess function starts a program with System.Diagnostics.ProcessStartInfo, without the shell or a window, waits for it to finish, and returns one object with its exit code, standard output and standard error. It reads both outputs as UTF-8 while the program runs, so a program that writes a lot can't get stuck. The program's standard input is empty, so a program that tries to prompt there reads the end of the input instead of waiting. With TimeoutSeconds, a program that takes too long is stopped, together with every program it started; pressing Ctrl+C stops them too. The function throws when the program can't be started; a failing exit code or a time-out doesn't throw.
+        .PARAMETER FilePath
+        Specifies the program to start. Give its full path.
+        .PARAMETER Arguments
+        Specifies the program's command line, quoted as the program expects (see ConvertTo-OZOQuotedArgument). The default is none.
+        .PARAMETER WorkingDirectory
+        Specifies the folder to start the program in. A relative path is resolved from the current PowerShell location. The default is this process's working folder.
+        .PARAMETER Environment
+        Specifies environment variables to change for the program only, as a hashtable of names and values. A value of $null removes the variable, and an empty string sets it to nothing. The program inherits every other variable from this process.
+        .PARAMETER TimeoutSeconds
+        Specifies how many seconds the program may run before it is stopped, up to 2147483. The default, 0, means no limit.
+        .EXAMPLE
+        $Result = Invoke-OZOCapturedProcess -FilePath "C:\Program Files\Git\cmd\git.exe" -Arguments "ls-remote https://github.com/onezeroone-dev/OZO-PowerShell-Module" -Environment @{ GIT_TERMINAL_PROMPT = "0" } -TimeoutSeconds 60
+        This command lists a repository's branches and tags without prompting in the console, for at most a minute. $Result.ExitCode is 0 on success, and $Result.StandardOutput holds the list.
+        .EXAMPLE
+        Invoke-OZOCapturedProcess -FilePath "C:\Tools\tool.exe" -Arguments (ConvertTo-OZOQuotedArgument -Value "C:\My Files\") -WorkingDirectory "C:\Tools" -Environment @{ TOOL_DEBUG = $null }
+        This command runs a tool from its own folder, without the TOOL_DEBUG variable.
+        .INPUTS
+        None. You can't pipe objects to this function.
+        .OUTPUTS
+        System.Management.Automation.PSCustomObject. The object has the properties ExitCode (Int32, or $null when the program was stopped at the time limit), StandardOutput (String), StandardError (String) and TimedOut (Boolean).
+        .LINK
+        https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/Documentation/Invoke-OZOCapturedProcess.md
+        .NOTES
+        The function doesn't support WhatIf: wrap the call in the script's own ShouldProcess check where the program changes the computer. Give FilePath as a full path: a bare name is looked up in folders such as the current folder, which someone else may be able to write to. The function throws a System.ArgumentException when WorkingDirectory exists but isn't a file system folder, or when an Environment name isn't valid. After a time-out, the outputs hold what was read before the program was stopped. To find every program that the program started, the function runs it in a Windows job object. A program can't leave that job object: a request to break away from it fails. A program that Windows starts on the program's behalf, such as a scheduled task, a service, an elevated program or one started through WMI, isn't stopped. If Windows doesn't allow the job object, a program whose own parent has already ended isn't stopped either. The time limit is for programs you trust. It isn't a security boundary: a program that tries to can start others that aren't stopped. In Windows PowerShell 5.1, if another runspace keeps the console's input encoding locked for more than 10 seconds, the program starts anyway, and its standard input may start with a byte order mark; -Verbose says when this happens. Time spent waiting counts against TimeoutSeconds, so if the wait is longer than the limit, the program is stopped as soon as it starts. When the program ends but one it started keeps running with the same outputs, the function returns after about five seconds with the output so far and leaves that other program running. Both outputs are held in memory, so don't use the function for a program that writes gigabytes. The child inherits this process's PSModulePath, so when starting Windows PowerShell from PowerShell 7, remove it with -Environment @{ PSModulePath = $null }.
+    #>
+
+    # Parameters
+    [CmdLetBinding()] [OutputType([PSCustomObject])] Param (
+        [Parameter(Mandatory=$true,HelpMessage="Specifies the program to start. Give its full path.")][ValidateNotNullOrEmpty()][String]$FilePath,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the program's command line, quoted as the program expects.")][AllowEmptyString()][String]$Arguments = "",
+        [Parameter(Mandatory=$false,HelpMessage="Specifies the folder to start the program in.")][ValidateNotNullOrEmpty()][String]$WorkingDirectory,
+        [Parameter(Mandatory=$false,HelpMessage="Specifies environment variables to change for the program only. A null value removes the variable.")][ValidateNotNull()][Hashtable]$Environment = @{},
+        [Parameter(Mandatory=$false,HelpMessage="Specifies how many seconds the program may run before it is stopped. 0 means no limit.")][ValidateRange(0,2147483)][Int32]$TimeoutSeconds = 0
+    )
+    # Start without the shell or a window, with all three standard streams redirected
+    $StartInfo = New-Object -TypeName System.Diagnostics.ProcessStartInfo -ArgumentList $FilePath,$Arguments
+    $StartInfo.UseShellExecute = $false
+    $StartInfo.CreateNoWindow = $true
+    $StartInfo.RedirectStandardInput = $true
+    $StartInfo.RedirectStandardOutput = $true
+    $StartInfo.RedirectStandardError = $true
+    $StartInfo.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    $StartInfo.StandardErrorEncoding = [System.Text.UTF8Encoding]::new($false)
+    # Determine if a working folder was given
+    If ($PSBoundParameters.ContainsKey("WorkingDirectory") -eq $true) {
+        # Working folder was given; start the program in it
+        $StartInfo.WorkingDirectory = Resolve-OZOWorkingDirectory -WorkingDirectory $WorkingDirectory
+    }
+    # Iterate over the environment changes
+    ForEach ($Entry in $Environment.GetEnumerator()) {
+        [String]$Name = $Entry.Key
+        # Determine if the name can't be an environment variable's
+        If ($Name -notmatch '^[^=\x00]+\z') {
+            # Name isn't valid; stop
+            throw [System.ArgumentException]::new(("Not a valid environment variable name: " + $Name),"Environment")
+        }
+        # Determine if the variable should be removed
+        If ($null -eq $Entry.Value) {
+            # Variable should be removed
+            $StartInfo.EnvironmentVariables.Remove($Name)
+        } Else {
+            # Variable should be set
+            $StartInfo.EnvironmentVariables[$Name] = [String]$Entry.Value
+        }
+    }
+    # How long to keep reading after the program ends, when another program still holds its outputs open
+    [Int32]$DrainMilliseconds = 5000
+    # How long to wait for another runspace that is replacing the input encoding; it holds the lock only while it starts a program, so waiting longer means that something else holds the lock and may never let go
+    [Int32]$LockMilliseconds = 10000
+    [Boolean]$Exited = $false
+    [Boolean]$TimedOut = $false
+    # The clock that starts when the program ends
+    $DrainClock = New-Object -TypeName System.Diagnostics.Stopwatch
+    # The field in which .NET Framework keeps the console's input encoding; other versions of .NET don't need it
+    $EncodingField = $null
+    # Determine if this is Windows PowerShell
+    If ($PSVersionTable.PSEdition -eq "Desktop") {
+        # This is Windows PowerShell; get the field
+        $EncodingField = [System.Console].GetField("_inputEncoding",[System.Reflection.BindingFlags]"NonPublic,Static")
+    }
+    $Encoding = $null
+    [Boolean]$Locked = $false
+    [Boolean]$Replaced = $false
+    $Process = $null
+    # Get the job object ready before the program starts, because nothing can be built during Ctrl+C
+    $Job = New-OZOProcessJob
+    # Start the clock for the time limit, so that waiting for another runspace counts against it
+    $Clock = [System.Diagnostics.Stopwatch]::StartNew()
+    # Try to start the program and read its outputs until it finishes
+    Try {
+        # Try to start the program
+        Try {
+            # Determine if .NET Framework would write the input encoding's byte order mark to the program's standard input as it starts
+            If ($null -ne $EncodingField) {
+                # It would; use an encoding without one meanwhile, in one runspace at a time. Setting [Console]::InputEncoding instead would change the console, fail without one, and lose input that this process has buffered
+                [System.Threading.Monitor]::TryEnter([System.Console],$LockMilliseconds,[Ref]$Locked)
+                # Determine if this runspace has the lock
+                If ($Locked -eq $true) {
+                    # Runspace has the lock; read the original inside it, and replace it
+                    $Encoding = $EncodingField.GetValue($null)
+                    $Replaced = $true
+                    $EncodingField.SetValue($null,[System.Text.UTF8Encoding]::new($false))
+                } Else {
+                    # Something else still holds the lock; start the program without replacing the input encoding
+                    Write-Verbose -Message ("The input encoding was locked for more than " + ($LockMilliseconds / 1000) + " seconds, so the program starts without replacing it, and its standard input may start with a byte order mark.")
+                }
+            }
+            # Start the program; this throws when it can't be started
+            $Process = [System.Diagnostics.Process]::Start($StartInfo)
+        } Finally {
+            # Determine if the input encoding was replaced
+            If ($Replaced -eq $true) {
+                # Input encoding was replaced; put the original back
+                $EncodingField.SetValue($null,$Encoding)
+            }
+            # Determine if other runspaces are kept waiting
+            If ($Locked -eq $true) {
+                # Other runspaces are kept waiting; let them go on
+                [System.Threading.Monitor]::Exit([System.Console])
+            }
+        }
+        # Determine if there is a job object, but Windows refuses to put the program in it
+        If ($null -ne $Job -And $Job.Type::AssignProcessToJobObject($Job.Handle,$Process.Handle) -eq $false) {
+            # Windows refuses, or the program has already ended; carry on without the job object
+            $Job.Handle.Dispose()
+            $Job = $null
+            Write-Verbose -Message "The program isn't in a job object, so stopping it can miss a program whose parent has ended."
+        }
+        # Close standard input, so a prompt reads the end of the input
+        $Process.StandardInput.BaseStream.Close()
+        # Read both outputs at once; a program blocks when a pipe that nobody reads is full
+        $Streams = @(
+            ForEach ($Reader in @($Process.StandardOutput,$Process.StandardError)) {
+                $Buffer = New-Object -TypeName "System.Char[]" -ArgumentList 8192
+                [PSCustomObject]@{ Reader = $Reader; Buffer = $Buffer; Text = (New-Object -TypeName System.Text.StringBuilder); Task = $Reader.ReadAsync($Buffer,0,$Buffer.Length) }
+            }
+        )
+        # Wait in short steps, so that Ctrl+C is noticed
+        While ($true) {
+            # Get the outputs that are still open
+            $Open = @($Streams | Where-Object { $null -ne $_.Task })
+            # Determine if any output is still open
+            If ($Open.Count -gt 0) {
+                # Output is still open; wait for text from either
+                $null = [System.Threading.Tasks.Task]::WaitAny([System.Threading.Tasks.Task[]]@($Open | ForEach-Object { $_.Task }),50)
+                # Iterate over the outputs that are still open
+                ForEach ($Stream in $Open) {
+                    # Determine if this read has finished
+                    If ($Stream.Task.IsCompleted -eq $true) {
+                        # Read has finished; get the number of characters
+                        [Int32]$Count = $Stream.Task.GetAwaiter().GetResult()
+                        # Determine if the output has ended
+                        If ($Count -eq 0) {
+                            # Output has ended; close it
+                            $Stream.Task = $null
+                            $Stream.Reader.Dispose()
+                        } Else {
+                            # Output has more text; keep it and read on
+                            $null = $Stream.Text.Append($Stream.Buffer,0,$Count)
+                            $Stream.Task = $Stream.Reader.ReadAsync($Stream.Buffer,0,$Stream.Buffer.Length)
+                        }
+                    }
+                }
+            } Else {
+                # Both outputs have ended; wait for the program itself
+                $null = $Process.WaitForExit(50)
+            }
+            # Determine if the program has just ended
+            If ($Exited -eq $false -And $Process.HasExited -eq $true) {
+                # Program has just ended; start the clock for the rest of its output
+                $Exited = $true
+                $DrainClock.Start()
+            }
+            # Determine if the program has ended, and its outputs have too or have had long enough
+            If ($Exited -eq $true -And (@($Streams | Where-Object { $null -ne $_.Task }).Count -eq 0 -Or $DrainClock.ElapsedMilliseconds -ge $DrainMilliseconds)) {
+                # Finished
+                break
+            }
+            # Determine if the program has run out of time
+            If ($Exited -eq $false -And $TimeoutSeconds -gt 0 -And $Clock.Elapsed.TotalSeconds -ge $TimeoutSeconds) {
+                # Program has run out of time; stop it and everything it started, then read what is left
+                $TimedOut = $true
+                Stop-OZOProcessTree -Process $Process -Job $Job
+                $Exited = $true
+                $DrainClock.Start()
+            }
+        }
+        # A program stopped at the time limit has no exit code of its own
+        $ExitCode = $null
+        # Determine if the program ended by itself
+        If ($TimedOut -eq $false) {
+            # Program ended by itself; get its exit code
+            $ExitCode = [Int32]$Process.ExitCode
+        }
+        # Return the result
+        return [PSCustomObject]@{
+            ExitCode       = $ExitCode
+            StandardOutput = $Streams[0].Text.ToString()
+            StandardError  = $Streams[1].Text.ToString()
+            TimedOut       = $TimedOut
+        }
+    } Finally {
+        # Determine if the program was started
+        If ($null -ne $Process) {
+            # Program was started; determine if it is still running, because of Ctrl+C or an error, or if stopping it at the time limit was interrupted
+            If ($Exited -eq $false -And ($TimedOut -eq $true -Or $Process.HasExited -eq $false)) {
+                # Program is still running or not everything has been stopped; stop it and everything it started
+                Stop-OZOProcessTree -Process $Process -Job $Job
+            }
+            # Release the process
+            $Process.Dispose()
+        }
+        # Determine if there is a job object
+        If ($null -ne $Job) {
+            # There is a job object; release it, which leaves any program still in it running
+            $Job.Handle.Dispose()
+        }
+    }
+}
+
 # Invoke-OZOProcess function
 Function Invoke-OZOProcess {
     <#
@@ -1036,15 +1374,8 @@ Function Invoke-OZOProcess {
     $StartInfo.UseShellExecute = $false
     # Determine if a working folder was given
     If ($PSBoundParameters.ContainsKey("WorkingDirectory") -eq $true) {
-        # Working folder was given; get it as a full path, because the process would resolve a relative path from its own working folder rather than the PowerShell location
-        $Folder = Get-Item -LiteralPath $WorkingDirectory -Force -ErrorAction Stop
-        # Determine if it isn't a file system folder
-        If ($Folder -isnot [System.IO.DirectoryInfo]) {
-            # It isn't a folder; stop
-            throw [System.ArgumentException]::new(("The working directory is not a folder: " + $WorkingDirectory),"WorkingDirectory")
-        }
-        # It is a folder; start the program in it
-        $StartInfo.WorkingDirectory = $Folder.FullName
+        # Working folder was given; start the program in it
+        $StartInfo.WorkingDirectory = Resolve-OZOWorkingDirectory -WorkingDirectory $WorkingDirectory
     }
     # Start the program; this throws when it can't be started
     $Process = [System.Diagnostics.Process]::Start($StartInfo)
@@ -2148,6 +2479,7 @@ Export-ModuleMember -Function `
     Get-OZOUserInteractive,
     Get-OZOYesNo,
     Invoke-OZO64BitRelaunch,
+    Invoke-OZOCapturedProcess,
     Invoke-OZOProcess,
     New-OZOSecurePassword,
     Resolve-OZOAccountName,

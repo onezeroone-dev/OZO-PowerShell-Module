@@ -33,6 +33,8 @@ BeforeAll {
         "Save-OZODownload"            = @("Activity:String:False:False:2", "AllowCustomCertificateValidation:SwitchParameter:False:False:-2147483648", "ExpectedSha256:String:False:False:-2147483648", "MaximumRedirection:Int32:False:False:-2147483648", "OutFile:String:True:False:1", "ShowProgress:SwitchParameter:False:False:-2147483648", "Uri:String:True:False:0", "UserAgent:String:False:False:-2147483648")
         "Test-OZOMicrosoftSignature"  = @("CommonName:String[]:False:False:1", "Path:String:True:False:0")
         "Test-OZOModuleSignature"     = @("Path:String:True:False:0", "RequiredFile:String[]:False:False:2", "Thumbprint:String[]:True:False:1")
+        # Added in 1.11.0
+        "Invoke-OZOCapturedProcess"   = @("Arguments:String:False:False:1", "Environment:Hashtable:False:False:3", "FilePath:String:True:False:0", "TimeoutSeconds:Int32:False:False:4", "WorkingDirectory:String:False:False:2")
     }
     $script:CommonParameters = [System.Management.Automation.PSCmdlet]::CommonParameters + [System.Management.Automation.PSCmdlet]::OptionalCommonParameters
 }
@@ -45,7 +47,8 @@ BeforeDiscovery {
         "ConvertTo-OZOQuotedArgument", "Get-OZOPropertyValue", "Get-OZORelaunchArgument", "Invoke-OZO64BitRelaunch", "Invoke-OZOProcess",
         "Test-OZOProcessScript", "Test-OZOWow64Process",
         "Get-OZODesktopUserSid", "Get-OZOPendingReboot", "Get-OZOUserDownloadsPath", "Resolve-OZOAccountName", "Save-OZODownload",
-        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature"
+        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature",
+        "Invoke-OZOCapturedProcess"
     )
     # The exported functions whose help once had the "See description." placeholder synopsis (finding C1, fixed in 1.9.0), and the functions added since, which must never have it
     $script:PlaceholderNames = @($script:ExportedNames | Where-Object { $_ -ne "Get-OZOSecureRandomIndex" })
@@ -93,8 +96,10 @@ Describe "Licence notice in the module" {
     It "starts OZO.psm1 with the copyright line and ends the header with the SPDX identifier" {
         $Head = @(Get-Content -LiteralPath $script:Psm1Path -TotalCount 6)
         $Head[0] | Should -BeExactly "# Copyright (C) 2024-2026 Andy Lievertz"
-        ($Head -join "`n") | Should -Match "version 2 only \(GPL-2\.0-only\)"
-        $Head[5] | Should -BeExactly "# SPDX-License-Identifier: GPL-2.0-only"
+        ($Head -join "`n") | Should -Match "version 3 only \(GPL-3\.0-only\)"
+        ($Head -join "`n") | Should -Match "sections 15 and 16"
+        $Head[4] | Should -BeExactly "# https://www.gnu.org/licenses/gpl-3.0.html"
+        $Head[5] | Should -BeExactly "# SPDX-License-Identifier: GPL-3.0-only"
     }
 }
 
@@ -132,8 +137,20 @@ Describe "Module manifest" {
     It "has no HelpInfoURI, which Update-Help would fail on" -Tag "S8" {
         $script:Manifest.ContainsKey("HelpInfoURI") | Should -BeFalse
     }
-    It "states the copyright and the GPL-2.0-only licence" -Tag "S5" {
-        $script:Manifest.Copyright | Should -BeExactly "Copyright (C) 2024-2026 Andy Lievertz. Licensed under the GNU General Public License, version 2 only (GPL-2.0-only)."
+    It "states the copyright and the GPL-3.0-only licence" -Tag "S5" {
+        $script:Manifest.Copyright | Should -BeExactly "Copyright (C) 2024-2026 Andy Lievertz. Licensed under the GNU General Public License, version 3 only (GPL-3.0-only)."
+        $script:Manifest.PrivateData.PSData.LicenseUri | Should -BeExactly "https://github.com/onezeroone-dev/OZO-PowerShell-Module/blob/main/LICENSE"
+    }
+    It "ships the unmodified GPL version 3 text as the licence" {
+        # SHA-256 of https://www.gnu.org/licenses/gpl-3.0.txt, which has LF line endings; Git checks LICENSE out with CRLF
+        $Text = [System.IO.File]::ReadAllText((Join-Path -Path $script:RepositoryRoot -ChildPath "OZO\LICENSE")) -replace "`r`n", "`n"
+        $Sha256 = [System.Security.Cryptography.SHA256]::Create()
+        Try {
+            $Hash = [System.BitConverter]::ToString($Sha256.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Text))) -replace "-", ""
+        } Finally {
+            $Sha256.Dispose()
+        }
+        $Hash | Should -Be "3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986"
     }
     It "ships the licence in the module folder, identical to the repository's, and lists every module file" {
         $Licence = Join-Path -Path $script:RepositoryRoot -ChildPath "OZO\LICENSE"
@@ -169,7 +186,8 @@ Describe "Public API" {
         "ConvertTo-OZOQuotedArgument", "Get-OZOPropertyValue", "Get-OZORelaunchArgument", "Invoke-OZO64BitRelaunch", "Invoke-OZOProcess",
         "Test-OZOProcessScript", "Test-OZOWow64Process",
         "Get-OZODesktopUserSid", "Get-OZOPendingReboot", "Get-OZOUserDownloadsPath", "Resolve-OZOAccountName", "Save-OZODownload",
-        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature"
+        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature",
+        "Invoke-OZOCapturedProcess"
     ) {
         $Command = Get-Command -Name $_ -Module OZO
         $Actual = @($Command.ParameterSets | ForEach-Object { $_.Parameters } | Where-Object { $script:CommonParameters -notcontains $_.Name } | Sort-Object -Property Name | ForEach-Object {
@@ -184,7 +202,8 @@ Describe "Public API" {
         "ConvertTo-OZOQuotedArgument", "Get-OZOPropertyValue", "Get-OZORelaunchArgument", "Invoke-OZO64BitRelaunch", "Invoke-OZOProcess",
         "Test-OZOProcessScript", "Test-OZOWow64Process",
         "Get-OZODesktopUserSid", "Get-OZOPendingReboot", "Get-OZOUserDownloadsPath", "Resolve-OZOAccountName", "Save-OZODownload",
-        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature"
+        "Test-OZOMicrosoftSignature", "Test-OZOModuleSignature",
+        "Invoke-OZOCapturedProcess"
     ) {
         @((Get-Command -Name $_ -Module OZO).OutputType).Count | Should -BeGreaterThan 0
     }
@@ -220,6 +239,11 @@ Describe "Comment-based help" {
 }
 
 Describe "Documentation" {
+    It "states the GPL-3.0-only licence, with a link to it, in the README" {
+        $Readme = Get-Content -LiteralPath (Join-Path -Path $script:RepositoryRoot -ChildPath "README.md") -Raw
+        $Readme | Should -Match "version 3 only \(GPL-3\.0-only\)\]\(LICENSE\)"
+        $Readme | Should -Match "sections 15 and 16"
+    }
     It "has a documentation page for <_>" -ForEach $script:ExportedNames {
         Test-Path -LiteralPath (Join-Path -Path $script:RepositoryRoot -ChildPath ("Documentation\" + $_ + ".md")) -PathType Leaf | Should -BeTrue
     }
