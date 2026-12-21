@@ -36,12 +36,9 @@ None.
 
 ## Next steps
 
-1. **OZO-GitHub-Backup**
-   (`../../OZO-GitHub-Backup/agents-documentation/STATUS.md`): go public
-   and release, each after asking the human.
-2. **OZO-Lab raises its OZO pin** (1.8.0) in OZO Lab's pin review
+1. **OZO-Lab raises its OZO pin** (1.8.0) in OZO Lab's pin review
    (`~/Git/Orchestrator/claude/global-projects/ozo-lab/STATUS.md`).
-3. **Optional:** a `[PSCredential]::Empty` case in the no-host runspace test
+2. **Optional:** a `[PSCredential]::Empty` case in the no-host runspace test
    (`Tests/Unit/Send-OZOMail.Tests.ps1:~326-349`, Pshelly); one elevated run
    to cover the True path of `Test-OZOLocalAdministrator` (mutant F2; needs
    the human for UAC); a relay `mark <token>` verb (Linny).
