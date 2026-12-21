@@ -2,6 +2,14 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-21 (1.11.0: Invoke-OZOCapturedProcess)
+
+Agents: the consultant.
+- Added `Invoke-OZOCapturedProcess` for OZO-GitHub-Backup. It reads its streams in chunks, not
+  with `ReadToEndAsync`, so a time-out keeps the partial output.
+- Suite: pwsh 794 passed, 4 skipped; 5.1 795 passed, 3 skipped; PSScriptAnalyzer clean. Not audited.
+- Used for real the same day: OZO-GitHub-Backup backed up 44 repositories through it, in 5.1 and 7.
+
 ## 2026-12-19 (README credit: Claude only)
 
 Agents: the consultant, Commela (README edit), Lawra (wording review).

@@ -2,6 +2,13 @@
 
 Last handoff: 2026-12-08 (after the 1.9.1 republish)
 
+**1.11.0 is built on `development`, not released** (2026-12-21). It adds
+`Invoke-OZOCapturedProcess`, which OZO-GitHub-Backup 1.0.0 needs, so it must be
+released first. Suite by the consultant: pwsh 794 passed, 4 skipped; 5.1 795
+passed, 3 skipped; PSScriptAnalyzer clean. Still to do: Contesta's audit of the
+new function, Commela, Lawra (the switch from GPL-2.0-only to GPL-3.0-only at
+this release), then `merge-release`.
+
 **Released: v1.10.0** (2026-12-18, PR #15, merge `8d732f4`, https://github.com/onezeroone-dev/OZO-PowerShell-Module/releases/tag/v1.10.0),
 consolidation Phase 4. **On the PowerShell Gallery, fully signed** (the human
 published it with OZO-Publish-PowerShell 2.0.1). Verified 2026-12-18 by the
