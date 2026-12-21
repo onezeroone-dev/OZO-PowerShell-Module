@@ -1,10 +1,14 @@
 # Status: resume here
 
-Last handoff: 2026-12-21 (1.11.0 released on GitHub; Gallery publish waits for the human)
+Last handoff: 2026-12-21 (1.11.0 released, on the Gallery and verified)
 
 **1.11.0 is merged and released on GitHub** (PR #16, `8ec8f2a`,
 [v1.11.0](https://github.com/onezeroone-dev/OZO-PowerShell-Module/releases/tag/v1.11.0)),
-**not yet on the Gallery.** It adds `Invoke-OZOCapturedProcess`, which
+**on the PowerShell Gallery, fully signed** (the human published it with
+OZO-Publish-PowerShell). Verified 2026-12-21 by the consultant: the tool's
+`-VerifyOnly` (Verified, exit 0) and the independent Verified-Upgrade check
+on a fresh `Save-Module` (`OZO.psd1` and `OZO.psm1` signed by Sectigo
+`19427FB7...529D`; all 4 rows Pass). It adds `Invoke-OZOCapturedProcess`, which
 OZO-GitHub-Backup 1.0.0 needs, and switches the licence to GPL-3.0-only.
 B2 (job object, D9) and B1 (empty stdin on 5.1, D10) were fixed before release.
 
@@ -28,19 +32,16 @@ signed; verified with `-VerifyOnly` and the Verified-Upgrade check.
 
 ## Blocker
 
-None. The Gallery publish is the human's step.
+None.
 
 ## Next steps
 
-1. **The human signs and publishes 1.11.0** with OZO-Publish-PowerShell (2.0.1
-   or later); then the consultant verifies (`-VerifyOnly` and the
-   Verified-Upgrade check, as for 1.10.0).
-2. Then OZO-GitHub-Backup
+1. **OZO-GitHub-Backup**
    (`../../OZO-GitHub-Backup/agents-documentation/STATUS.md`): go public
    and release, each after asking the human.
-3. **OZO-Lab raises its OZO pin** (1.8.0) in OZO Lab's pin review
+2. **OZO-Lab raises its OZO pin** (1.8.0) in OZO Lab's pin review
    (`~/Git/Orchestrator/claude/global-projects/ozo-lab/STATUS.md`).
-4. **Optional:** a `[PSCredential]::Empty` case in the no-host runspace test
+3. **Optional:** a `[PSCredential]::Empty` case in the no-host runspace test
    (`Tests/Unit/Send-OZOMail.Tests.ps1:~326-349`, Pshelly); one elevated run
    to cover the True path of `Test-OZOLocalAdministrator` (mutant F2; needs
    the human for UAC); a relay `mark <token>` verb (Linny).
