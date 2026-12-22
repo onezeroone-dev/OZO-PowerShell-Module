@@ -37,6 +37,6 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
 
 | Plan file | Status | Notes |
 |---|---|---|
-| `plans/ozo-powershell-module-onboarding-plan-1.md` | Selected | Onboarding plan written by Pshelly, 2026-12-04 |
+| `plans/ozo-powershell-module-onboarding-plan-1.md` | Done 2026-12-08 | Onboarding plan written by Pshelly, 2026-12-04 |
 | `plans/test-audit-1.11.0.md` | Done | Contesta's first 1.11.0 audit (report, not a plan) |
 | `plans/review-1.11.0-round-2.md` | Done | Second 1.11.0 audit and PaulBlart's review (report, not a plan) |

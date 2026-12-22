@@ -1,6 +1,8 @@
 # OZO PowerShell Module: onboarding plan (variant 1)
 
-Written by Pshelly, 2026-12-04. Status: selected (the onboarding plan).
+Status: **Done** 2026-12-08. M1 to M5 finished; later work is in STATUS.md.
+
+Written by Pshelly, 2026-12-04.
 
 The module is published to the PowerShell Gallery and other OZO modules
 depend on it, so **backwards compatibility is a hard constraint** for every
